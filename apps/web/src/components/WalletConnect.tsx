@@ -3,11 +3,30 @@
 import { useAccount, useConnect, useDisconnect } from 'wagmi'
 import { Button } from './ui/Button'
 import { Wallet, LogOut, User } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 export function WalletConnect() {
   const { address, isConnected } = useAccount()
   const { connect, connectors, isPending } = useConnect()
   const { disconnect } = useDisconnect()
+  const [mounted, setMounted] = useState(false)
+
+  // Fix hydration mismatch by only rendering after client-side mount
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  if (!mounted) {
+    // Return a placeholder that matches the server-side rendering
+    return (
+      <div className="flex items-center gap-2">
+        <Button disabled className="flex items-center gap-2">
+          <Wallet className="w-4 h-4" />
+          Loading...
+        </Button>
+      </div>
+    )
+  }
 
   if (isConnected) {
     return (

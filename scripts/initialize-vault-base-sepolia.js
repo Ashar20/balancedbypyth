@@ -1,54 +1,52 @@
-const hre = require("hardhat");
-const { ethers } = hre;
+const { ethers } = require("hardhat");
 const fs = require('fs');
 
 async function main() {
-  console.log("🔧 Initializing RebalancerVault on Base Sepolia with Pyth oracle...");
+  console.log("🔧 Initializing vault on Base Sepolia...");
 
+  // Get the deployer account
   const [deployer] = await ethers.getSigners();
   console.log("Initializing with account:", deployer.address);
 
-  // Use deployed contract address
-  const vaultAddress = "0x3fc8c8Bd9F7297f74E665178585cf176AdF18936";
-  console.log("Vault address:", vaultAddress);
+  // For now, we'll use the hardhat test account as owner in Base Sepolia
+  // In production, you'd need to use the actual owner account
+  const ownerAddress = "0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90";
+  console.log("Contract owner should be:", ownerAddress);
 
+  // Load deployment info
+  const deploymentInfo = JSON.parse(fs.readFileSync('deployment-base-sepolia.json', 'utf8'));
+  const contractAddress = deploymentInfo.contractAddress;
+
+  // Get contract instance
   const RebalancerVault = await ethers.getContractFactory("RebalancerVault");
-  const vault = RebalancerVault.attach(vaultAddress);
+  const vault = RebalancerVault.attach(contractAddress);
 
   try {
-    // Wait a bit for contract to be fully deployed
-    console.log("⏳ Waiting for contract to be ready...");
-    await new Promise(resolve => setTimeout(resolve, 5000));
+    console.log("📋 Configuration:");
+    console.log("  Contract Address:", contractAddress);
+    console.log("  Owner/Deployer:", deployer.address);
 
-    const owner = await vault.owner();
-    console.log("Contract owner:", owner);
+    // Check if already initialized
+    const initialized = await vault.initialized();
+    console.log("  Vault initialized:", initialized);
 
-    if (owner.toLowerCase() !== deployer.address.toLowerCase()) {
-      console.log("❌ Only the contract owner can initialize the vault");
-      return;
-    }
-
-    const isInitialized = await vault.initialized();
-    console.log("🔍 Current initialization status:", isInitialized);
-
-    if (isInitialized) {
-      console.log("✅ Vault is already initialized.");
+    if (initialized) {
+      console.log("✅ Vault is already initialized");
       return;
     }
 
     // Configuration parameters for Base Sepolia
-    const pythAddress = "0xA2aa501b19aff244D90cc15a4Cf739D2725B5729"; // Working Pyth contract on Base Sepolia
-    const ethUsdId = "0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace";
-    const usdcUsdId = "0xeaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a";
-    const polUsdId = "0xeaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a"; // Using USDC as POL placeholder
-    const poolManagerAddress = "0x1234567890123456789012345678901234567890"; // Placeholder for Uniswap V4
+    const pythAddress = "0xA2aa501b19aff244D90cc15a4Cf739D2725B5729"; // Pyth on Base Sepolia
+    const ethUsdId = "0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace"; // ETH/USD
+    const usdcUsdId = "0xeaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a"; // USDC/USD
+    const polUsdId = "0x0000000000000000000000000000000000000000000000000000000000000000"; // POL/USD placeholder
+
+    // For infrastructure, use placeholder addresses for Base Sepolia testing
+    const poolManagerAddress = "0x1234567890123456789012345678901234567890"; // Placeholder
     const oracleGuardHookAddress = "0x1234567890123456789012345678901234567890"; // Placeholder
 
-    // Set target allocations: 50% ETH, 30% USDC, 20% POL
-    const targets = [5000, 3000, 2000];
-
     console.log("\n📋 Initialization Parameters:");
-    console.log("  Targets:", targets, `(${targets[0]/100}% ETH, ${targets[1]/100}% USDC, ${targets[2]/100}% POL)`);
+    console.log("  Targets: [5000, 2500, 2500] (50% ETH, 25% USDC, 25% POL)");
     console.log("  Pyth Address:", pythAddress);
     console.log("  ETH/USD Price ID:", ethUsdId);
     console.log("  USDC/USD Price ID:", usdcUsdId);
@@ -56,7 +54,10 @@ async function main() {
     console.log("  Pool Manager:", poolManagerAddress);
     console.log("  Oracle Guard Hook:", oracleGuardHookAddress);
 
+    // Initialize the vault
     console.log("\n🚀 Initializing vault...");
+
+    const targets = [5000, 2500, 2500]; // 50% ETH, 25% USDC, 25% POL
 
     const oracleConfig = {
       pyth: pythAddress,
@@ -71,49 +72,36 @@ async function main() {
     };
 
     const tx = await vault.initialize(targets, oracleConfig, infraConfig);
+    console.log("  Transaction sent:", tx.hash);
+
+    console.log("⏳ Waiting for confirmation...");
     await tx.wait();
+
     console.log("✅ Vault initialized successfully!");
-    console.log("  Transaction hash:", tx.hash);
 
-    const finalInitializedStatus = await vault.initialized();
-    console.log("Final initialized status:", finalInitializedStatus);
+    // Verify initialization
+    const isInitialized = await vault.initialized();
+    console.log("  Vault initialized status:", isInitialized);
 
-    // Test the oracle configuration
-    console.log("\n🔍 Testing oracle configuration...");
-    try {
-      const oracleAddr = await vault.oracle();
-      console.log("  Oracle address:", oracleAddr.pyth);
-    } catch (error) {
-      console.log("  ⚠️ Could not read oracle config:", error.message);
-    }
-
-    // Save deployment info with initialization details
-    const deploymentInfo = {
-      network: "base-sepolia",
-      contractAddress: vaultAddress,
-      owner: deployer.address,
-      pythAddress: pythAddress,
-      initialized: true,
-      initializationTx: tx.hash,
-      targets: targets,
-      initializationTime: new Date().toISOString()
-    };
-
-    fs.writeFileSync('deployment-base-sepolia.json', JSON.stringify(deploymentInfo, null, 2));
-    console.log("💾 Updated deployment info saved");
+    const depositsPaused = await vault.depositsPaused();
+    console.log("  Deposits paused:", depositsPaused);
 
     console.log("\n🎉 Vault initialization completed!");
-    console.log("📄 Contract Address:", vaultAddress);
-    console.log("🔗 BaseScan:", `https://sepolia.basescan.org/address/${vaultAddress}`);
-    console.log("🔗 Init Transaction:", `https://sepolia.basescan.org/tx/${tx.hash}`);
-
-    console.log("\n📋 Ready for testing:");
-    console.log("1. ✅ Vault deployed and initialized");
-    console.log("2. ✅ Pyth oracle configured with working contract");
-    console.log("3. 🔄 Ready to test staking with real price feeds");
+    console.log("📄 Contract Address:", contractAddress);
+    console.log("🔗 BaseScan:", `https://sepolia.basescan.org/address/${contractAddress}`);
 
   } catch (error) {
-    console.error("❌ Vault initialization failed:", error);
+    console.error("❌ Initialization failed:", error);
+
+    if (error.message.includes("VaultAlreadyInitialized")) {
+      console.log("💡 Vault is already initialized");
+    } else if (error.message.includes("InvalidAddress")) {
+      console.log("💡 Invalid address provided");
+    } else if (error.message.includes("TargetSumNot10000")) {
+      console.log("💡 Target allocations must sum to 100%");
+    } else if (error.message.includes("Ownable: caller is not the owner")) {
+      console.log("💡 Only the contract owner can initialize the vault");
+    }
   }
 }
 

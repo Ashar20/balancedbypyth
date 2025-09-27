@@ -6,8 +6,8 @@ import { Web3Provider } from '@/components/Web3Provider'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'Pyth Portfolio Rebalancer',
-  description: 'Oracle-driven portfolio rebalancer with Ethereum Sepolia integration',
+  title: 'Balanced by Pyth',
+  description: 'Multi-token vault with automatic rebalancing powered by real-time Pyth price feeds on Base Sepolia. Stake ETH, USDC, and POL with live oracle integration.',
 }
 
 export default function RootLayout({

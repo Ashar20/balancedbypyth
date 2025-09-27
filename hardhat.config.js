@@ -33,13 +33,14 @@ module.exports = {
       chainId: 84532,
       accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : [],
       gasPrice: "auto",
+      timeout: 60000,
+      httpHeaders: {},
     },
     "unichain-sepolia": {
       url: "https://sepolia.unichain.org",
       chainId: 1301,
       accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : [],
       gasPrice: "auto",
-      timeout: 60000,
     },
     "unichain-mainnet": {
       url: "https://unichain.org",
