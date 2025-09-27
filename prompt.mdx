@@ -1,0 +1,165 @@
+Here’s a clean, copy-paste Cursor “Master Prompt” to generate the staking + rebalancing vault smart contract (no code included here, only specs). It explains the idea and gives Cursor everything it needs to implement.
+
+⸻
+
+Cursor Task: Implement Staking Rebalancer Vault (Uniswap v4 + Pyth, Unichain Sepolia)
+
+Context / Idea (plain English)
+
+We’re building a staking vault where users deposit assets (ETH, USDC, MATIC on Unichain Sepolia). The vault maintains a target allocation (e.g., 50% ETH, 25% USDC, 25% MATIC). A keeper bot monitors the portfolio’s drift using Pyth on-chain prices. When deviation exceeds a threshold, it calls rebalance() which executes swaps via Uniswap v4 PoolManager. A separate Pyth price-pusher daemon keeps oracle prices fresh on-chain every ~5 minutes. The vault emits detailed events so the UI can show “what was sold/bought” each rebalance. Users can withdraw their proportional share at any time.
+
+We’ve already integrated WalletConnect in the app; we now need the contracts.
+
+⸻
+
+Chain & Tooling
+	•	Network: Unichain Sepolia (testnet)
+	•	Oracle: Pyth price contract on Unichain Sepolia (we’ll supply address and feed IDs at deploy time)
+	•	DEX: Uniswap v4 (PoolManager + our Hook address supplied)
+	•	Language/Stack: Solidity ≥0.8.20, Foundry or Hardhat (your choice, but include scripts/tasks)
+	•	Standards: ERC-20 safe handling; vault can be ERC-4626-like (share accounting), or simple proportional shares with deposit/withdraw
+
+⸻
+
+Contracts to implement
+	1.	RebalancerVault.sol (core)
+	2.	OracleGuardHook interface adapter (just the interface address binding; actual hook is separate)
+	3.	Errors.sol / Events.sol / LibMath.sol (clean separation for readability)
+	4.	Deployment & config scripts (populate oracle feeds, PoolManager, hook, tokens, targets)
+
+⸻
+
+RebalancerVault.sol — Required Features
+
+Assets & Accounting
+	•	Supported tokens: WETH (or native ETH via WETH), USDC (test token), MATIC (bridged test token). Addresses are set at deploy time.
+	•	Shares model:
+	•	Users deposit one of the supported tokens (or multiple via batch) → receive vault shares.
+	•	Users withdraw by redeeming shares → receive pro-rata basket of underlying tokens.
+	•	Keep totalShares and per-user shares; maintain internal balances of each token held by the vault.
+
+Target Allocation & Parameters
+	•	Targets stored as basis points per token, sum = 10_000 (e.g., 5000/2500/2500).
+	•	Drift threshold (bps) that triggers a rebalance (e.g., 150 = 1.5%).
+	•	Max slippage band to enforce at execution (bps).
+	•	Oracle freshness window (seconds) for Pyth price reads (e.g., 60–90s).
+	•	Rate-limit: minimum interval between rebalances.
+
+All parameters are set at deploy and updatable by an owner/governor (with sanity caps).
+
+Oracle (Pyth) Integration
+	•	Store Pyth price contract address and feed IDs for each token’s USD price.
+	•	For on-chain reads, use getPriceNoOlderThan(feedId, maxAge).
+	•	Do not depend on off-chain calls during rebalance(); assume prices have been pushed by the price-pusher.
+	•	Include a fallback path: rebalanceWithUpdates(bytes[] updates) that accepts signed Hermes updates and forwards value to getUpdateFee + updatePriceFeeds before swapping.
+
+Rebalance Logic
+	•	Compute current USD weights from: on-chain token balances × fresh oracle prices.
+	•	If deviation from targets ≤ driftThresholdBps → revert with NoRebalanceNeeded().
+	•	Otherwise, compute minimal set of swaps to move toward targets (greedy is fine for 3 tokens).
+	•	Execute swaps via Uniswap v4 PoolManager, routed through our predefined Hook that enforces oracle bands and staleness at swap time.
+	•	Must emit a comprehensive Rebalanced event (see Events section).
+
+Deposits & Withdrawals
+	•	deposit(token, amount, receiver) → mints shares based on USD value at deposit time (use oracle prices to avoid gaming).
+	•	withdraw(shares, receiver) → burns shares; transfers pro-rata amounts of each token.
+	•	Include simple preview views: previewDeposit, previewWithdraw.
+	•	Use reentrancy guards, safe transfers, and slippage-free internal accounting.
+
+Admin / Ops
+	•	Setters (owner): targets, drift threshold, max band, freshness window, minRebalanceInterval.
+	•	Update addresses: PoolManager, Hook, Pyth contract, token registry (guarded).
+	•	Emergency: pause deposits/withdrawals/rebalance separately; unpause.
+	•	Optional fee: protocol fee bps on gains to a fee recipient (can be 0 for MVP).
+
+Events (must include)
+	•	Deposited(address indexed user, address indexed token, uint256 amount, uint256 sharesMinted)
+	•	Withdrawn(address indexed user, uint256 sharesBurned, uint256 amountETH, uint256 amountUSDC, uint256 amountMATIC)
+	•	Rebalanced(address indexed caller, uint256 timestamp, address tokenSold, uint256 amountSold, address tokenBought, uint256 amountBought, uint256 driftBeforeBps, uint256 driftAfterBps)
+	•	TargetsUpdated(uint16 ethTargetBps, uint16 usdcTargetBps, uint16 maticTargetBps)
+	•	ParamsUpdated(uint16 driftBps, uint16 bandBps, uint32 maxAgeSecs, uint32 minRebalanceInterval)
+	•	OracleUpdated(address pyth, bytes32 ethUsdId, bytes32 usdcUsdId, bytes32 maticUsdId)
+	•	InfraUpdated(address poolManager, address hook)
+	•	Paused(address indexed by, bytes32 what) / Unpaused(address indexed by, bytes32 what)
+
+Errors (examples to include)
+	•	InvalidTargets() (sum ≠ 10_000)
+	•	PriceStale()
+	•	NoRebalanceNeeded()
+	•	RebalanceTooSoon()
+	•	UnsupportedAsset()
+	•	SlippageExceeded()
+	•	ZeroAmount()
+	•	Unauthorized()
+
+Safety & Invariants
+	•	Reentrancy guard all state-changing entrypoints.
+	•	Validate oracle freshness before computing weights.
+	•	Enforce max band; however the Hook is final enforcement at swap time.
+	•	Cap per-rebalance notional to avoid draining liquidity on testnet.
+	•	Rate-limit rebalances to avoid griefing.
+	•	Owner functions restricted; no ability to seize user funds.
+
+⸻
+
+External Components (assumed available)
+	•	Uniswap v4 PoolManager address for Unichain Sepolia.
+	•	Hook address (already deployed or to be deployed separately).
+	•	Pyth price contract address on Unichain Sepolia.
+	•	Pyth price IDs for ETH/USD, USDC/USD, MATIC/USD.
+	•	Price-pusher daemon running off-chain, pushing those feeds every ~5 minutes.
+	•	Keeper bot off-chain calling rebalance() when drift > threshold.
+
+⸻
+
+ABI-Level Requirements (high-level)
+	•	Read functions to expose: current balances, targets, lastRebalanceAt, drift view, prices used last.
+	•	Write functions: deposit, withdraw, rebalance, rebalanceWithUpdates.
+	•	Admin setters described above.
+	•	Events & Errors as listed.
+
+⸻
+
+Testing & Acceptance (what to implement)
+	•	Unit tests:
+	•	Deposits/withdrawals with price changes.
+	•	Rebalance path when drift > threshold.
+	•	Rebalance revert when drift ≤ threshold.
+	•	Staleness guard: rebalance() should fail if oracle is stale (unless using rebalanceWithUpdates).
+	•	Hook interaction stub: simulate hook enforcing slippage band (mock if needed).
+	•	Fork or local tests that simulate price changes by manipulating oracle read wrapper/mocks.
+	•	Gas checks for rebalance paths.
+	•	Event assertions: emitted fields match expectations.
+
+⸻
+
+Deployment Inputs (config)
+	•	Token addresses: WETH, USDC, MATIC (Unichain Sepolia)
+	•	PoolManager address
+	•	Hook address
+	•	Pyth address
+	•	Feed IDs per token
+	•	Targets (bps)
+	•	driftThresholdBps, bandBps, maxAgeSecs, minRebalanceInterval
+
+⸻
+
+Deliverables
+	•	Contracts source with clear separation (vault, libs, errors, events).
+	•	Interfaces for Pyth and Uniswap v4 PoolManager used.
+	•	Deployment & config scripts (Foundry/Hardhat) with .env.example.
+	•	README with: addresses to plug, how to deploy on Unichain Sepolia, how to set targets, how a keeper should call rebalance(), and how the price-pusher fits in.
+	•	Test suite covering the cases above.
+	•	No frontend or keeper code in this task (handled separately).
+
+⸻
+
+Style/Quality
+	•	Explicit overflow/underflow safety (Solidity 0.8+).
+	•	Minimal external calls; checks-effects-interactions pattern.
+	•	Clear NatSpec on public functions and events.
+	•	Small, composable functions; no giant monoliths.
+	•	Prefer uint256 for amounts, basis points for ratios.
+
+⸻
+

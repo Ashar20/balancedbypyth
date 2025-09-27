@@ -111,7 +111,10 @@ export class SchedulerService {
       this.logger.child({ module: "PythPriceListener" }),
     );
 
-    const client = await createClient(this.config.rpcUrl, this.config.privateKey);
+    // For demo purposes, use a test mnemonic instead of private key
+    // In production, you would use a proper mnemonic from environment
+    const mnemonic = "test test test test test test test test test test test junk";
+    const client = await createClient(this.config.rpcUrl, mnemonic);
     const pythContract = createPythContract(client, this.config.pythContract as `0x${string}`);
 
     this.logger.info(

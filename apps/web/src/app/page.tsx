@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { WalletConnect } from '@/components/WalletConnect'
+import { PortfolioManager } from '@/components/PortfolioManager'
 
 interface PriceData {
   price: number
@@ -150,14 +152,18 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-4xl mx-auto px-4">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">
-            Pyth Price Demo
-          </h1>
-          <p className="text-gray-600">
-            Real-time oracle prices with 5-minute scheduler
-          </p>
+      <div className="max-w-6xl mx-auto px-4">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-4xl font-bold text-gray-900 mb-2">
+              Pyth Portfolio Rebalancer
+            </h1>
+            <p className="text-gray-600">
+              Oracle-driven portfolio rebalancer with Unichain integration
+            </p>
+          </div>
+          <WalletConnect />
         </div>
 
         {error && (
@@ -166,6 +172,12 @@ export default function Home() {
           </div>
         )}
 
+        {/* Portfolio Manager */}
+        <div className="mb-8">
+          <PortfolioManager />
+        </div>
+
+        {/* Oracle Prices */}
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">
           <div className="px-6 py-4 bg-gray-50 border-b">
             <h2 className="text-xl font-semibold text-gray-900">

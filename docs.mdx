@@ -1,0 +1,203 @@
+Here’s a clean, copy-paste Project Design Document you can give to Claude.
+(Per your request: no code snippets; this is architecture, specs, flows, and configs only.)
+
+⸻
+
+📄 Design Document — Oracle-Driven Portfolio Rebalancer
+
+Tracks: Uniswap v4 Hooks, Pyth, (optionally) AI/automation infra
+Chain (demo): Unichain Sepolia testnet
+
+1) One-liner
+
+An automated rebalancing vault that keeps a 3-asset portfolio (e.g., ETH/USDC/MATIC) near target weights by using Pyth prices and Uniswap v4 swaps, with an off-chain keeper that watches drift and a price-pusher daemon that guarantees on-chain price freshness.
+
+2) Problem & Why now
+	•	Passive portfolios drift as markets move; manual rebalancing is error-prone, slow, and costly.
+	•	Most bots rebalance on a timer (wastes gas) and rely on stale on-chain prices.
+	•	We use fresh oracle data + deviation-based triggers to minimize costs and showcase v4 hook guardrails.
+
+3) Goals (MVP)
+	•	Maintain target allocation (e.g., 50% ETH, 25% USDC, 25% MATIC).
+	•	Rebalance only when drift > threshold (e.g., 1.5%).
+	•	Enforce oracle freshness & price bands at execution via v4 Hook.
+	•	Provide a minimal dashboard for status and a manual “Rebalance now” button.
+	•	Run a production-style setup: Pyth price-pusher + off-chain keeper.
+
+4) Non-Goals (MVP)
+	•	No complex routing across multiple DEXes.
+	•	No leverage, no derivatives.
+	•	No user deposits/withdrawals beyond a fixed demo treasury.
+	•	No advanced governance.
+
+5) User Stories
+	•	Vault operator: Sets target weights, drift threshold, and permitted tokens.
+	•	Automated keeper: Monitors drift and triggers rebalance when needed.
+	•	Judge/demo viewer: Sees live prices, last oracle push time, last rebalance event, and the exact tokens exchanged.
+
+6) High-Level Architecture
+
+Off-chain services
+	•	Pyth Price-Pusher (daemon): Pulls signed updates from Hermes and pushes on-chain every 5 minutes (batched feeds). Exposes a read-only /status endpoint (last push timestamp, feed IDs).
+	•	Keeper (rebalance bot): Periodically computes current vs. target weights using on-chain balances and Pyth on-chain prices. If drift > threshold, calls the vault’s rebalance entrypoint.
+
+On-chain
+	•	Rebalancer/Vault contract: Holds assets, reads Pyth prices on-chain, computes deltas, and orchestrates Uniswap v4 swaps via PoolManager. Emits detailed Rebalanced events (what sold/bought, amounts, drift before/after).
+	•	Uniswap v4 Hook (OracleGuard): Enforces price freshness (max staleness window) and oracle-implied execution bands; optionally adjusts fees by volatility/confidence. Guardrails trigger only at swap time.
+
+Frontend
+	•	Minimal dashboard showing target vs. current weights, latest oracle prices, last on-chain price update time (from pusher /status), last rebalance summary, and a manual trigger.
+
+7) Components & Responsibilities
+	1.	Pyth Price-Pusher
+	•	Input: list of feed IDs (ETH/USD, USDC/USD, MATIC/USD), push interval, staleness policy.
+	•	Behavior: fetch signed updates from Hermes; batch-push to Pyth contract on Unichain Sepolia every 5 minutes; write and serve status.
+	•	Output: fresh prices on-chain; HTTP status for UI/keeper.
+	2.	Keeper (Deviation-driven)
+	•	Input: vault address, target weights, drift threshold, Pyth contract address, feeds, pusher status URL.
+	•	Behavior: at short intervals (e.g., 30–60s):
+	•	Read vault balances and on-chain Pyth prices.
+	•	Compute current weights & drift.
+	•	If drift ≤ threshold: do nothing.
+	•	If drift > threshold: call vault’s rebalance.
+	•	Fallback: if pusher lagged and feeds are stale, optionally include inline price updates (attaching oracle update fee) to ensure atomic freshness.
+	3.	Rebalancer/Vault Contract
+	•	Maintains target weights and allowed tokens.
+	•	Reads Pyth on-chain price data with staleness bounds.
+	•	Calculates sell/buy amounts to move portfolio toward targets.
+	•	Calls Uniswap v4 PoolManager to execute swaps (hook will enforce safety).
+	•	Emits comprehensive Rebalanced events (who called, timestamp, tokenSold, amountSold, tokenBought, amountBought, drift before/after).
+	4.	Uniswap v4 Hook (OracleGuard)
+	•	Validates price freshness (e.g., must be < 60–90s old).
+	•	Computes oracle-implied price band; reverts if proposed execution exceeds slippage band.
+	•	Optional: dynamic fee scaling from oracle confidence/volatility.
+	•	Stateless; no timers; only enforces at swap.
+	5.	Frontend (Dashboard)
+	•	Displays target vs. current weights (from contract state & oracle).
+	•	Shows “Last Oracle Push” (from pusher status).
+	•	Shows “Last Rebalance” (from on-chain event logs).
+	•	Manual “Rebalance Now” trigger for demo.
+
+8) Data & Config (no code)
+	•	Feeds (examples; fill with actual Pyth price IDs on Unichain Sepolia):
+	•	ETH/USD
+	•	USDC/USD
+	•	MATIC/USD
+	•	Targets (bps):
+	•	ETH 5000, USDC 2500, MATIC 2500
+	•	Thresholds:
+	•	Drift trigger: 150 bps (1.5%)
+	•	Oracle max staleness: 60–90 seconds
+	•	Oracle price band: e.g., ±30–50 bps around oracle mid (tune during testing)
+	•	Intervals:
+	•	Price-pusher: 300 seconds
+	•	Keeper loop: 30–60 seconds
+	•	UI refresh: 10–15 seconds
+
+9) Environments / Variables (grouped)
+
+Shared
+	•	RPC endpoint (Unichain Sepolia)
+	•	Deployed addresses: Rebalancer/Vault, Hook, Uniswap v4 PoolManager, Pyth price contract
+	•	Pyth feed IDs (ETH/USD, USDC/USD, MATIC/USD)
+
+Price-Pusher
+	•	RPC URL, pusher private key (low-value)
+	•	Pyth contract address
+	•	Hermes base URL
+	•	Push interval seconds
+	•	Feed ID list
+	•	Status server port
+
+Keeper
+	•	RPC URL, keeper private key (low-value)
+	•	Rebalancer/Vault address
+	•	Pyth contract address & feed IDs
+	•	Drift threshold bps
+	•	Pusher status URL (to check freshness)
+	•	Optional: enable inline update fallback (yes/no), max extra fee allowance
+
+Frontend
+	•	Rebalancer/Vault address
+	•	Pusher status URL
+	•	Pyth Hermes URL (for display-only price)
+	•	Feed IDs (for labeling)
+
+10) Core Workflows
+
+A) Price freshness (continuous)
+	1.	Pusher fetches signed updates from Hermes for all feeds.
+	2.	Pusher batch-updates Pyth contract on-chain (every 5 minutes).
+	3.	Pusher records last push time; exposes via /status.
+	4.	Contracts and Hook can rely on fresh on-chain oracle data most of the time.
+
+B) Monitoring & Rebalancing (deviation-driven)
+	1.	Keeper reads vault balances and Pyth on-chain prices.
+	2.	Keeper computes weights and drift vs. targets.
+	3.	If drift ≤ threshold → skip.
+	4.	If drift > threshold → call vault’s rebalance (fast path).
+	5.	If feeds are stale (pusher delayed): Keeper may include inline updates (only then paying the oracle update fee) and proceed atomically.
+	6.	Contract executes swaps via v4; Hook enforces freshness and price bands; event emitted.
+
+C) Manual Demo Path
+	•	Frontend offers “Rebalance Now.”
+	•	Sends a single transaction to the vault.
+	•	If stale, the UI can ask the pusher to run or the contract path accepts inline updates.
+
+11) Gas Strategy
+	•	No timer-based swapping; deviation-only triggers.
+	•	Batch oracle updates in pusher; single call covers all feeds.
+	•	Fast path: since pusher maintains freshness, rebalance calls normally avoid oracle fees.
+	•	Fallback path: inline update only if stale (rare).
+	•	Hook prevents out-of-band execution, preserving capital and avoiding wasted gas.
+
+12) Security & Safety
+	•	On-chain enforcement: Hook checks staleness and price bands at execution.
+	•	Limited permissions: Keeper is permissionless in MVP, but optional allow-list available.
+	•	Rate limits: Minimum interval between rebalances to avoid spam.
+	•	Bounds: Max notional per rebalance; per-tx slippage limits; kill-switch flag.
+	•	Separation of keys: Pusher/keeper keys hold no treasury funds.
+
+13) Observability
+	•	Pusher /status: lastPushAt (epoch), feeds array.
+	•	Contract events: Rebalanced (caller, timestamp, tokenSold, amountSold, tokenBought, amountBought, driftBefore, driftAfter).
+	•	Keeper logs: drift computed, decision to skip/execute, tx hash, gas used.
+	•	UI: banners for price freshness and last rebalance.
+
+14) Demo Plan (3–5 minutes)
+	1.	Show dashboard (targets vs. current; “Last Oracle Push: X min ago”).
+	2.	Move markets (or tweak targets) to induce drift.
+	3.	Keeper detects and triggers rebalance (show event & tokens exchanged).
+	4.	Hook guarantees safe execution; dashboard updates to near-targets.
+	5.	Highlight that inline oracle update is only used if pusher lags.
+
+15) Acceptance Criteria
+	•	Pusher updates 3 feeds on Unichain Sepolia every 5 minutes; /status reflects this.
+	•	Keeper rebalances only when drift > threshold; otherwise no action.
+	•	Hook reverts swaps if oracle is stale or execution is outside band.
+	•	Rebalancer emits events detailing tokens exchanged and portfolio drift improvement.
+	•	UI shows target/current weights, last push time, last rebalance summary, and manual trigger.
+
+16) Risks & Mitigations
+	•	Oracle pusher downtime: Inline update fallback in rebalance path.
+	•	Volatile markets: Wider price band temporarily; smaller step sizes; rate limits.
+	•	Liquidity shallow on testnet: Use reasonable pair sizes; pre-seed pools.
+	•	Gas spikes: Deviation thresholds and batching reduce frequency and calldata.
+
+17) Stretch Goals
+	•	Reward public keepers with bounded gas refunds and tips funded by protocol fees.
+	•	Multi-vault support; per-vault targets.
+	•	Additional assets/feeds.
+	•	Fee-optimization via dynamic routing.
+	•	Agentic monitoring (rule-based or ML signals) deployed on a decentralized compute VM.
+
+18) Deliverables Checklist (for Claude to generate)
+	•	Project monorepo structure (apps: pusher, keeper, web; contracts; shared pkg).
+	•	Environment samples for each component.
+	•	Architecture diagrams (ASCII or SVG).
+	•	Config docs for feeds, thresholds, intervals.
+	•	README with end-to-end runbook (deploy order, env wiring, demo steps).
+	•	No code in this document; implementation follows this spec.
+
+⸻
+

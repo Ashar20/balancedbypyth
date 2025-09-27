@@ -1,0 +1,25 @@
+"use strict";
+/*
+ * ATTENTION: An "eval-source-map" devtool has been used.
+ * This devtool is neither made for production nor for readable output files.
+ * It uses "eval()" calls to create a separate source file with attached SourceMaps in the browser devtools.
+ * If you are trying to read the output file, select a different devtool (https://webpack.js.org/configuration/devtool/)
+ * or disable the default devtool with "devtool: false".
+ * If you are looking for production-ready output files, see mode: "production" (https://webpack.js.org/configuration/mode/).
+ */
+exports.id = "vendor-chunks/@walletconnect+heartbeat@1.2.2";
+exports.ids = ["vendor-chunks/@walletconnect+heartbeat@1.2.2"];
+exports.modules = {
+
+/***/ "(ssr)/../../node_modules/.pnpm/@walletconnect+heartbeat@1.2.2/node_modules/@walletconnect/heartbeat/dist/index.cjs.js":
+/*!***********************************************************************************************************************!*\
+  !*** ../../node_modules/.pnpm/@walletconnect+heartbeat@1.2.2/node_modules/@walletconnect/heartbeat/dist/index.cjs.js ***!
+  \***********************************************************************************************************************/
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+eval("Object.defineProperty(exports, \"__esModule\", ({value:!0}));var v=__webpack_require__(/*! events */ \"events\"),n=__webpack_require__(/*! @walletconnect/time */ \"(ssr)/../../node_modules/.pnpm/@walletconnect+time@1.0.2/node_modules/@walletconnect/time/dist/cjs/index.js\"),l=__webpack_require__(/*! @walletconnect/events */ \"(ssr)/../../node_modules/.pnpm/@walletconnect+events@1.0.1/node_modules/@walletconnect/events/dist/cjs/index.js\");class r extends l.IEvents{constructor(e){super()}}const s=n.FIVE_SECONDS,a={pulse:\"heartbeat_pulse\"};class i extends r{constructor(e){super(e),this.events=new v.EventEmitter,this.interval=s,this.interval=e?.interval||s}static async init(e){const t=new i(e);return await t.init(),t}async init(){await this.initialize()}stop(){clearInterval(this.intervalRef)}on(e,t){this.events.on(e,t)}once(e,t){this.events.once(e,t)}off(e,t){this.events.off(e,t)}removeListener(e,t){this.events.removeListener(e,t)}async initialize(){this.intervalRef=setInterval(()=>this.pulse(),n.toMiliseconds(this.interval))}pulse(){this.events.emit(a.pulse)}}exports.HEARTBEAT_EVENTS=a,exports.HEARTBEAT_INTERVAL=s,exports.HeartBeat=i,exports.IHeartBeat=r;\n//# sourceMappingURL=index.cjs.js.map\n//# sourceURL=[module]\n//# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjozLCJmaWxlIjoiKHNzcikvLi4vLi4vbm9kZV9tb2R1bGVzLy5wbnBtL0B3YWxsZXRjb25uZWN0K2hlYXJ0YmVhdEAxLjIuMi9ub2RlX21vZHVsZXMvQHdhbGxldGNvbm5lY3QvaGVhcnRiZWF0L2Rpc3QvaW5kZXguY2pzLmpzIiwibWFwcGluZ3MiOiJBQUFhLDhDQUEyQyxDQUFDLFNBQVMsRUFBQyxDQUFDLE1BQU0sbUJBQU8sQ0FBQyxzQkFBUSxJQUFJLG1CQUFPLENBQUMsd0lBQXFCLElBQUksbUJBQU8sQ0FBQyw4SUFBdUIsRUFBRSwwQkFBMEIsZUFBZSxTQUFTLDBCQUEwQix5QkFBeUIsa0JBQWtCLGVBQWUscUZBQXFGLHFCQUFxQixpQkFBaUIsd0JBQXdCLGFBQWEsd0JBQXdCLE9BQU8sZ0NBQWdDLFFBQVEsb0JBQW9CLFVBQVUsc0JBQXNCLFNBQVMscUJBQXFCLG9CQUFvQixnQ0FBZ0MsbUJBQW1CLDhFQUE4RSxRQUFRLDJCQUEyQix3QkFBd0IsR0FBRywwQkFBMEIsR0FBRyxpQkFBaUIsR0FBRyxrQkFBa0I7QUFDcjNCIiwic291cmNlcyI6WyJ3ZWJwYWNrOi8vd2ViLy4uLy4uL25vZGVfbW9kdWxlcy8ucG5wbS9Ad2FsbGV0Y29ubmVjdCtoZWFydGJlYXRAMS4yLjIvbm9kZV9tb2R1bGVzL0B3YWxsZXRjb25uZWN0L2hlYXJ0YmVhdC9kaXN0L2luZGV4LmNqcy5qcz8zM2EyIl0sInNvdXJjZXNDb250ZW50IjpbIlwidXNlIHN0cmljdFwiO09iamVjdC5kZWZpbmVQcm9wZXJ0eShleHBvcnRzLFwiX19lc01vZHVsZVwiLHt2YWx1ZTohMH0pO3ZhciB2PXJlcXVpcmUoXCJldmVudHNcIiksbj1yZXF1aXJlKFwiQHdhbGxldGNvbm5lY3QvdGltZVwiKSxsPXJlcXVpcmUoXCJAd2FsbGV0Y29ubmVjdC9ldmVudHNcIik7Y2xhc3MgciBleHRlbmRzIGwuSUV2ZW50c3tjb25zdHJ1Y3RvcihlKXtzdXBlcigpfX1jb25zdCBzPW4uRklWRV9TRUNPTkRTLGE9e3B1bHNlOlwiaGVhcnRiZWF0X3B1bHNlXCJ9O2NsYXNzIGkgZXh0ZW5kcyBye2NvbnN0cnVjdG9yKGUpe3N1cGVyKGUpLHRoaXMuZXZlbnRzPW5ldyB2LkV2ZW50RW1pdHRlcix0aGlzLmludGVydmFsPXMsdGhpcy5pbnRlcnZhbD1lPy5pbnRlcnZhbHx8c31zdGF0aWMgYXN5bmMgaW5pdChlKXtjb25zdCB0PW5ldyBpKGUpO3JldHVybiBhd2FpdCB0LmluaXQoKSx0fWFzeW5jIGluaXQoKXthd2FpdCB0aGlzLmluaXRpYWxpemUoKX1zdG9wKCl7Y2xlYXJJbnRlcnZhbCh0aGlzLmludGVydmFsUmVmKX1vbihlLHQpe3RoaXMuZXZlbnRzLm9uKGUsdCl9b25jZShlLHQpe3RoaXMuZXZlbnRzLm9uY2UoZSx0KX1vZmYoZSx0KXt0aGlzLmV2ZW50cy5vZmYoZSx0KX1yZW1vdmVMaXN0ZW5lcihlLHQpe3RoaXMuZXZlbnRzLnJlbW92ZUxpc3RlbmVyKGUsdCl9YXN5bmMgaW5pdGlhbGl6ZSgpe3RoaXMuaW50ZXJ2YWxSZWY9c2V0SW50ZXJ2YWwoKCk9PnRoaXMucHVsc2UoKSxuLnRvTWlsaXNlY29uZHModGhpcy5pbnRlcnZhbCkpfXB1bHNlKCl7dGhpcy5ldmVudHMuZW1pdChhLnB1bHNlKX19ZXhwb3J0cy5IRUFSVEJFQVRfRVZFTlRTPWEsZXhwb3J0cy5IRUFSVEJFQVRfSU5URVJWQUw9cyxleHBvcnRzLkhlYXJ0QmVhdD1pLGV4cG9ydHMuSUhlYXJ0QmVhdD1yO1xuLy8jIHNvdXJjZU1hcHBpbmdVUkw9aW5kZXguY2pzLmpzLm1hcFxuIl0sIm5hbWVzIjpbXSwic291cmNlUm9vdCI6IiJ9\n//# sourceURL=webpack-internal:///(ssr)/../../node_modules/.pnpm/@walletconnect+heartbeat@1.2.2/node_modules/@walletconnect/heartbeat/dist/index.cjs.js\n");
+
+/***/ })
+
+};
+;
