@@ -23,7 +23,10 @@ interface IUniswapV4PoolManager {
     /**
      * @notice Get the current tick for a pool
      * @param key The pool key
+     * @return sqrtPriceX96 The square root price in X96 format
      * @return tick The current tick
+     * @return protocolFee The protocol fee
+     * @return lpFee The liquidity provider fee
      */
     function getSlot0(PoolKey calldata key) 
         external 

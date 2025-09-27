@@ -1,9 +1,9 @@
 import { defineChain } from 'viem'
 
-// Define Unichain Sepolia chain
-export const unichainSepolia = defineChain({
-  id: 1301,
-  name: 'Unichain Sepolia',
+// Define Ethereum Sepolia chain
+export const sepolia = defineChain({
+  id: 11155111,
+  name: 'Ethereum Sepolia',
   nativeCurrency: {
     decimals: 18,
     name: 'Ethereum',
@@ -11,26 +11,26 @@ export const unichainSepolia = defineChain({
   },
   rpcUrls: {
     default: {
-      http: ['https://sepolia.unichain.org'],
+      http: ['https://ethereum-sepolia.publicnode.com'],
     },
     public: {
-      http: ['https://sepolia.unichain.org'],
+      http: ['https://ethereum-sepolia.publicnode.com'],
     },
   },
   blockExplorers: {
     default: {
-      name: 'Uniscan',
-      url: 'https://sepolia.uniscan.xyz',
+      name: 'Etherscan',
+      url: 'https://sepolia.etherscan.io',
     },
   },
   testnet: true,
 })
 
-// Token addresses on Unichain Sepolia (placeholder - need actual addresses)
+// Token addresses on Ethereum Sepolia
 export const TOKEN_ADDRESSES = {
   ETH: '0x0000000000000000000000000000000000000000', // Native ETH
-  USDC: '0x0000000000000000000000000000000000000001', // Placeholder
-  POL: '0x0000000000000000000000000000000000000002',  // Placeholder
+  USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', // USDC on Sepolia
+  POL: '0x0000000000000000000000000000000000000000',  // POL placeholder (not available on Sepolia)
 } as const
 
 export const TOKEN_DECIMALS = {

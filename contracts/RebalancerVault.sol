@@ -333,7 +333,8 @@ contract RebalancerVault {
         (uint256[3] memory balances, uint256[3] memory allocations) = getCurrentAllocations();
         
         // Calculate drift
-        uint256 drift = LibMath.calculateDrift(allocations, targets);
+        uint256[3] memory targetArray = [uint256(targets[0]), uint256(targets[1]), uint256(targets[2])];
+        uint256 drift = LibMath.calculateDrift(allocations, targetArray);
         
         // Check if rebalance is needed
         if (drift < params.driftBps) {
@@ -677,7 +678,8 @@ contract RebalancerVault {
         ) 
     {
         (, uint256[3] memory allocations) = getCurrentAllocations();
-        drift = LibMath.calculateDrift(allocations, targets);
+        uint256[3] memory targetArray = [uint256(targets[0]), uint256(targets[1]), uint256(targets[2])];
+        drift = LibMath.calculateDrift(allocations, targetArray);
         needsRebalance = drift >= params.driftBps;
         timeSinceLastRebalance = block.timestamp - lastRebalance;
     }

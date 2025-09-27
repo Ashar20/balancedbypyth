@@ -160,7 +160,7 @@ export default function Home() {
               Pyth Portfolio Rebalancer
             </h1>
             <p className="text-gray-600">
-              Oracle-driven portfolio rebalancer with Unichain integration
+              Oracle-driven portfolio rebalancer with Ethereum Sepolia integration
             </p>
           </div>
           <WalletConnect />

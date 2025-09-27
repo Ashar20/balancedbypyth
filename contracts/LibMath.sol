@@ -105,7 +105,12 @@ library LibMath {
         uint8 decimals
     ) internal pure returns (uint256) {
         // Convert price to uint256 and handle negative prices
-        uint256 absPrice = price < 0 ? uint256(-price) : uint256(price);
+        uint256 absPrice;
+        if (price < 0) {
+            absPrice = uint256(uint64(-price));
+        } else {
+            absPrice = uint256(uint64(price));
+        }
         
         // Adjust for price decimals (Pyth prices are typically in 8 decimals)
         // and token decimals to get USD value in 18 decimals

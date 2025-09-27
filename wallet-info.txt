@@ -1,0 +1,38 @@
+🔑 WALLET CREATED FOR UNICHAIN SEPOLIA DEPLOYMENT
+==================================================
+
+📋 Wallet Details:
+🔑 Private Key: 0x268f15e68f2ccd52eb804428c477981dce8acb19438fb43e40ff824959975e90
+📍 Address: 0x827365B35d381daE0E7a2eCeaF4082eF3fE514b8
+🔐 Mnemonic: interest account vibrant evidence pyramid wool armed reunion pear abandon spot mobile
+
+⚠️  IMPORTANT SECURITY NOTES:
+1. Save the private key and mnemonic securely
+2. Never share these credentials
+3. This is for testnet only - do not use for mainnet
+4. Fund this wallet with Unichain Sepolia testnet ETH
+
+🌐 Network Configuration for MetaMask:
+Network Name: Unichain Sepolia
+RPC URL: https://sepolia.unichain.org
+Chain ID: 1301
+Currency Symbol: ETH
+Block Explorer: https://sepolia.uniscan.xyz
+
+💰 Funding Instructions:
+1. Import this wallet into MetaMask using the private key
+2. Add Unichain Sepolia network to MetaMask
+3. Get testnet ETH from a faucet:
+   - QuickNode Faucet: https://www.datawallet.com/crypto/get-unichain-testnet-tokens
+   - Thirdweb Faucet: https://thirdweb.com/faucet
+4. Bridge from Ethereum Sepolia if needed: https://brid.gg
+
+🚀 Deployment Commands:
+1. Set environment variables:
+   export PRIVATE_KEY="0x268f15e68f2ccd52eb804428c477981dce8acb19438fb43e40ff824959975e90"
+   export OWNER_ADDRESS="0x827365B35d381daE0E7a2eCeaF4082eF3fE514b8"
+2. Deploy to Unichain Sepolia:
+   npx hardhat run scripts/deploy-real.js --network unichain-sepolia
+
+✅ Wallet created successfully!
+Next steps: Fund the wallet and deploy the contract.

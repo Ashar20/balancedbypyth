@@ -64,7 +64,8 @@ interface IPyth {
     /**
      * @notice Update price feeds with signed data and pay fee
      * @param updateData Array of price update data
-     * @param fee The update fee
+     * @param priceIds Array of price feed IDs
+     * @param publishTimes Array of publish times
      */
     function updatePriceFeedsIfNecessary(
         bytes[] calldata updateData,

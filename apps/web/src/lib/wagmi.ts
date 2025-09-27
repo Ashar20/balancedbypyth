@@ -1,10 +1,10 @@
 import { createConfig, http } from 'wagmi'
 import { injected, metaMask, walletConnect } from 'wagmi/connectors'
-import { unichainSepolia } from './chains'
+import { sepolia } from './chains'
 
-// Unichain Sepolia configuration
+// Ethereum Sepolia configuration
 export const config = createConfig({
-  chains: [unichainSepolia],
+  chains: [sepolia],
   connectors: [
     injected(),
     metaMask(),
@@ -13,7 +13,7 @@ export const config = createConfig({
     }),
   ],
   transports: {
-    [unichainSepolia.id]: http('https://sepolia.unichain.org'),
+    [sepolia.id]: http('https://ethereum-sepolia.publicnode.com'),
   },
 })
 

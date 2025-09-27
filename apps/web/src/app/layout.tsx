@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: 'Pyth Portfolio Rebalancer',
-  description: 'Oracle-driven portfolio rebalancer with Unichain integration',
+  description: 'Oracle-driven portfolio rebalancer with Ethereum Sepolia integration',
 }
 
 export default function RootLayout({

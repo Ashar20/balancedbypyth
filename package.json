@@ -1,1 +1,33 @@
-
+{
+  "name": "balancedbypyth",
+  "version": "1.0.0",
+  "description": "Oracle-driven portfolio rebalancer with Unichain integration",
+  "main": "index.js",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "test": "turbo test",
+    "lint": "turbo lint",
+    "deploy:hardhat": "hardhat run scripts/deploy.js --network unichain-sepolia",
+    "compile": "hardhat compile",
+    "verify": "hardhat verify"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0",
+    "@nomicfoundation/hardhat-verify": "^2.0.0",
+    "hardhat": "^2.19.0",
+    "turbo": "^1.10.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1"
+  },
+  "keywords": [
+    "pyth",
+    "oracle",
+    "rebalancer",
+    "defi",
+    "unichain"
+  ],
+  "author": "",
+  "license": "MIT"
+}
