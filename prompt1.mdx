@@ -1,0 +1,111 @@
+Got it ✅ — you want a master prompt that tells Claude/Cursor to directly use the official Pyth price_pusher repo (pyth-crosschain/apps/price_pusher) as the base, and then extend it into a 5-minute scheduler + minimal UI for showing 3 token prices.
+
+Here’s the refined version you can drop into Claude/Cursor:
+
+⸻
+
+MASTER PROMPT (with official price_pusher)
+
+Role: You are a senior full-stack engineer.
+Goal: Extend the official pyth-crosschain/apps/price_pusher into a working demo with:
+	1.	A scheduler that pushes prices every 5 minutes.
+	2.	A Next.js 14 minimal UI showing ETH, USDC, and MATIC prices with the last push time.
+
+⸻
+
+Tasks
+
+1. Clone & Setup
+	•	Clone repo:
+
+git clone https://github.com/pyth-network/pyth-crosschain.git
+cd pyth-crosschain/apps/price_pusher
+
+
+	•	Keep existing pusher logic intact, only extend it.
+	•	Convert this into a workspace project with another app (/apps/web) for the frontend.
+
+2. Add Scheduler
+	•	Inside /apps/price_pusher:
+	•	Add .env.example:
+
+RPC_URL=<<your_rpc>>
+PRIVATE_KEY=<<your_wallet_pk>>
+PYTH_CONTRACT=<<chain_contract_addr>>
+HERMES_URL=https://hermes.pyth.network
+PUSH_INTERVAL_SEC=300
+PORT=4001
+
+
+	•	Add feeds.json with priceIds for ETH/USD, USDC/USD, MATIC/USD.
+	•	Extend the script to run a setInterval loop that calls updatePriceFeeds every PUSH_INTERVAL_SEC.
+	•	Each push writes .status.json:
+
+{
+  "lastPushAt": 1738002000,
+  "pushedIds": ["ETH/USD", "USDC/USD", "MATIC/USD"]
+}
+
+
+	•	Expose an Express/Fastify endpoint at /status serving this JSON.
+
+3. Add Minimal UI (/apps/web)
+	•	Create a Next.js 14 + Tailwind app.
+	•	.env.example:
+
+NEXT_PUBLIC_STATUS_URL=http://localhost:4001/status
+NEXT_PUBLIC_PYTH_HERMES_URL=https://hermes.pyth.network
+NEXT_PUBLIC_ETH_PRICE_ID=0x...
+NEXT_PUBLIC_USDC_PRICE_ID=0x...
+NEXT_PUBLIC_MATIC_PRICE_ID=0x...
+
+
+	•	Fetch:
+	•	From Hermes → latest oracle price for each token.
+	•	From /status → last push time.
+	•	Render a simple table:
+
+Token | Oracle Price (USD) | Confidence | Last On-Chain Push
+ETH   | $2,000             | ±$2        | 2m ago
+USDC  | $1.00              | ±0.0001    | 2m ago
+MATIC | $0.70              | ±0.002     | 2m ago
+
+
+	•	Auto-refresh UI every 10s.
+
+4. Root Project
+	•	Setup monorepo (package.json):
+
+{
+  "name": "pyth-price-demo",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev": "concurrently -k -n PUSHER,WEB \"pnpm --filter price_pusher dev\" \"pnpm --filter web dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}
+
+
+	•	Add a README.md:
+	•	How to install (pnpm i).
+	•	How to configure .env and feeds.json.
+	•	How to run (pnpm dev).
+	•	What the demo shows.
+
+⸻
+
+Deliverables
+	•	Updated /apps/price_pusher with scheduler + /status.
+	•	New /apps/web (Next.js) with price table UI.
+	•	Root workspace config + scripts.
+	•	Sample .env.example and feeds.json.example.
+	•	Documentation in README.md.
+
+Now generate full code, configs, and comments for all files.
+
+⸻
+
+no mocks only production use test nets 
