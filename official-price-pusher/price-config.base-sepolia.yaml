@@ -1,0 +1,22 @@
+# LIVE DEMO Configuration - Moderate Sensitivity (0.1%)
+# ETH/USD and USDC/USD for multi-token vault
+
+- alias: ETH/USD
+  id: ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace
+  time_difference: 60   # 60 seconds - reasonable frequency
+  price_deviation: 0.1  # 0.1% - More reasonable sensitivity
+  confidence_ratio: 1000   # Higher threshold to focus on price changes
+  early_update:
+    time_difference: 30    # 30 seconds for early update
+    price_deviation: 0.1   # 0.1% for early update
+    confidence_ratio: 1000   # High confidence threshold
+
+- alias: USDC/USD  
+  id: eaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a
+  time_difference: 60   # 60 seconds
+  price_deviation: 0.1  # 0.1% - More reasonable sensitivity
+  confidence_ratio: 1000   # Higher threshold
+  early_update:
+    time_difference: 30    # 30 seconds for early update
+    price_deviation: 0.1   # 0.1% for early update
+    confidence_ratio: 1000   # High confidence threshold

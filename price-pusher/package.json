@@ -1,0 +1,28 @@
+{
+  "name": "pyth-price-pusher",
+  "version": "1.0.0",
+  "description": "Automated Pyth price feed updater for Base Sepolia vault project",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && node dist/index.js",
+    "dev": "ts-node src/index.ts",
+    "test": "npm run build && node dist/test.js"
+  },
+  "keywords": ["pyth", "oracle", "base-sepolia", "price-feeds", "defi"],
+  "author": "Vault Project",
+  "license": "MIT",
+  "dependencies": {
+    "ethers": "^6.15.0",
+    "dotenv": "^16.4.5",
+    "node-fetch": "^3.3.2",
+    "@types/node": "^20.11.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0",
+    "ts-node": "^10.9.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

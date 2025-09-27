@@ -2,8 +2,8 @@
   "_format": "hh-sol-cache-2",
   "files": {
     "/Users/siiii/balancedbypyth/contracts/Errors.sol": {
-      "lastModificationDate": 1758954042889,
-      "contentHash": "fc37f2df4e4950452d89392bdd765865",
+      "lastModificationDate": 1759004624193,
+      "contentHash": "f7296ed2e58187c4159021ee2a2f9ced",
       "sourceName": "contracts/Errors.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -260,6 +260,130 @@
       ],
       "artifacts": [
         "IOracleGuardHook"
+      ]
+    },
+    "/Users/siiii/balancedbypyth/contracts/UniswapV3Integration.sol": {
+      "lastModificationDate": 1759005841227,
+      "contentHash": "e34d107ac57e9d789d61d4c303ba824e",
+      "sourceName": "contracts/UniswapV3Integration.sol",
+      "solcConfig": {
+        "version": "0.8.20",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 200
+          },
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [
+        "./interfaces/IUniswapV3.sol",
+        "./interfaces/IPyth.sol",
+        "./Events.sol",
+        "./Errors.sol",
+        "./LibMath.sol"
+      ],
+      "versionPragmas": [
+        "^0.8.20"
+      ],
+      "artifacts": [
+        "IERC20",
+        "UniswapV3Integration"
+      ]
+    },
+    "/Users/siiii/balancedbypyth/contracts/interfaces/IUniswapV3.sol": {
+      "lastModificationDate": 1759004552035,
+      "contentHash": "85620fdcd047abba8799bb0d88127a86",
+      "sourceName": "contracts/interfaces/IUniswapV3.sol",
+      "solcConfig": {
+        "version": "0.8.20",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 200
+          },
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [],
+      "versionPragmas": [
+        "^0.8.20"
+      ],
+      "artifacts": [
+        "IUniswapV3Pool",
+        "IUniswapV3Quoter",
+        "IUniswapV3Router",
+        "IWETH9"
+      ]
+    },
+    "/Users/siiii/balancedbypyth/contracts/RebalancerVaultV3.sol": {
+      "lastModificationDate": 1759005829775,
+      "contentHash": "a59b4ffc46e4b51174f46ac7a4b8d9fc",
+      "sourceName": "contracts/RebalancerVaultV3.sol",
+      "solcConfig": {
+        "version": "0.8.20",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 200
+          },
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [
+        "./Errors.sol",
+        "./Events.sol",
+        "./LibMath.sol",
+        "./interfaces/IPyth.sol",
+        "./UniswapV3Integration.sol"
+      ],
+      "versionPragmas": [
+        "^0.8.20"
+      ],
+      "artifacts": [
+        "RebalancerVaultV3"
       ]
     }
   }

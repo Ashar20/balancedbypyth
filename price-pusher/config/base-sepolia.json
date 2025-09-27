@@ -1,0 +1,13 @@
+{
+  "endpoint": "https://sepolia.base.org",
+  "pyth-contract-address": "0xA2aa501b19aff244D90cc15a4Cf739D2725B5729",
+  "price-service-endpoint": "https://hermes.pyth.network",
+  "mnemonic-file": "./mnemonic.txt",
+  "price-config-file": "./config/price-config.yaml",
+  "pushing-frequency": 300,
+  "polling-frequency": 30,
+  "gas-limit": 200000,
+  "override-gas-price-multiplier": 1.1,
+  "override-gas-price-multiplier-cap": 3,
+  "log-level": "info"
+}

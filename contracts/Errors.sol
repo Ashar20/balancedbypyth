@@ -51,4 +51,12 @@ library Errors {
     error SwapFailed();
     error TransferFailed();
     error ApprovalFailed();
+
+    // Uniswap integration errors
+    error NotVault();
+    error SameToken();
+    error InvalidTokenIndex();
+    error ExcessiveSlippage();
+    error InsufficientLiquidity();
+    error SwapDeadlineExceeded();
 }

@@ -1,0 +1,22 @@
+# Price configuration for Base Sepolia vault project
+# Only ETH/USD and USDC/USD for our multi-token vault
+
+- alias: ETH/USD
+  id: ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace
+  time_difference: 300  # 5 minutes - update if price is older than this
+  price_deviation: 1.0  # 1% - update if price changed more than this
+  confidence_ratio: 100 # Update if confidence/price ratio > 100%
+  early_update:
+    time_difference: 60   # 1 minute for early update
+    price_deviation: 0.5  # 0.5% for early update
+    confidence_ratio: 50  # 50% confidence ratio for early update
+
+- alias: USDC/USD  
+  id: eaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a
+  time_difference: 300  # 5 minutes
+  price_deviation: 0.5  # 0.5% - USDC is more stable
+  confidence_ratio: 100 # 100% confidence ratio
+  early_update:
+    time_difference: 60   # 1 minute for early update
+    price_deviation: 0.2  # 0.2% for early update (USDC is stable)
+    confidence_ratio: 50  # 50% confidence ratio for early update

@@ -5,12 +5,26 @@ const { baseSepolia } = require('viem/chains');
 const { HermesClient } = require('@pythnetwork/hermes-client');
 const fs = require('fs');
 
-// Vault ABI for getTotalAssets
+// Vault ABI for getTotalAssets and balanceOf
 const VAULT_ABI = [
   {
     inputs: [],
     name: 'getTotalAssets',
     outputs: [{ name: 'totalValue', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: 'account', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ name: 'balance', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'totalSupply',
+    outputs: [{ name: 'totalSupply', type: 'uint256' }],
     stateMutability: 'view',
     type: 'function',
   }
@@ -19,9 +33,10 @@ const VAULT_ABI = [
 async function monitorLiveDemo() {
   console.log('🎬 LIVE DEMO MONITOR - Ultra-Sensitive Price Pusher');
   console.log('==================================================');
-  
+
   const vaultAddress = '0xAEbca1e9aCFdb5E30171c910C9114a92405a0760';
   const pythAddress = '0xA2aa501b19aff244D90cc15a4Cf739D2725B5729';
+  const userAddress = '0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90';
   
   const publicClient = createPublicClient({
     chain: baseSepolia,
@@ -30,6 +45,7 @@ async function monitorLiveDemo() {
   
   const hermesClient = new HermesClient('https://hermes.pyth.network');
   
+  console.log('👤 Your Address:', userAddress);
   console.log('🏦 Your Vault:', vaultAddress);
   console.log('🔮 Pyth Oracle:', pythAddress);
   console.log('⚡ Sensitivity: 0.0001% (Ultra-Sensitive!)');
@@ -66,35 +82,87 @@ async function monitorLiveDemo() {
         }
       }
       
-      // Get your vault's total value
+      // Get your staked value
       try {
-        const totalAssets = await publicClient.readContract({
+        // First try to get user shares
+        const userShares = await publicClient.readContract({
           address: vaultAddress,
           abi: VAULT_ABI,
-          functionName: 'getTotalAssets'
+          functionName: 'balanceOf',
+          args: [userAddress]
         });
-        
-        const vaultValueUSD = parseFloat(formatEther(totalAssets));
-        console.log(`\n🏦 YOUR STAKED VALUE: $${vaultValueUSD.toFixed(6)} USD`);
-        
-        if (previousVaultValue !== null) {
-          const change = vaultValueUSD - previousVaultValue;
-          const changePercent = ((change / previousVaultValue) * 100).toFixed(4);
-          
-          if (change > 0) {
-            console.log(`📈 Change: +$${change.toFixed(6)} (+${changePercent}%) ⬆️`);
-          } else if (change < 0) {
-            console.log(`📉 Change: $${change.toFixed(6)} (${changePercent}%) ⬇️`);
+
+        const userSharesEth = parseFloat(formatEther(userShares));
+
+        // Try to get total assets for accurate USD calculation
+        try {
+          const totalAssets = await publicClient.readContract({
+            address: vaultAddress,
+            abi: VAULT_ABI,
+            functionName: 'getTotalAssets'
+          });
+
+          const totalSupply = await publicClient.readContract({
+            address: vaultAddress,
+            abi: VAULT_ABI,
+            functionName: 'totalSupply'
+          });
+
+          const totalAssetsEth = parseFloat(formatEther(totalAssets));
+          const totalSupplyEth = parseFloat(formatEther(totalSupply));
+
+          // Calculate user's portion of total assets
+          let userValueEth = 0;
+          if (totalSupplyEth > 0) {
+            userValueEth = (userSharesEth / totalSupplyEth) * totalAssetsEth;
+          }
+
+          // Use current ETH price for USD calculation
+          const ethPrice = priceUpdates.parsed ?
+            Number(priceUpdates.parsed[0].price.price) * Math.pow(10, priceUpdates.parsed[0].price.expo) :
+            4000; // fallback price
+
+          const userValueUSD = userValueEth * ethPrice;
+
+          console.log(`\n🏦 YOUR STAKED VALUE: $${userValueUSD.toFixed(6)} USD`);
+          console.log(`   (${userSharesEth.toFixed(6)} shares = ${userValueEth.toFixed(6)} ETH)`);
+
+          if (previousVaultValue !== null) {
+            const change = userValueUSD - previousVaultValue;
+            const changePercent = previousVaultValue > 0 ? ((change / previousVaultValue) * 100).toFixed(4) : '0.0000';
+
+            if (change > 0.01) {
+              console.log(`📈 Change: +$${change.toFixed(6)} (+${changePercent}%) ⬆️`);
+            } else if (change < -0.01) {
+              console.log(`📉 Change: $${change.toFixed(6)} (${changePercent}%) ⬇️`);
+            } else {
+              console.log(`➡️  Change: $${change.toFixed(6)} (${changePercent}%) →`);
+            }
+          }
+
+          previousVaultValue = userValueUSD;
+
+        } catch (totalAssetsError) {
+          // If we can't get total assets (due to stale prices), show shares info
+          if (userSharesEth > 0) {
+            const estimatedEthPrice = 4000; // fallback ETH price
+            const estimatedValueUSD = userSharesEth * estimatedEthPrice;
+            console.log(`\n🏦 YOUR STAKED VALUE: ~$${estimatedValueUSD.toFixed(2)} USD (estimated)`);
+            console.log(`   (${userSharesEth.toFixed(6)} shares, waiting for fresh prices...)`);
           } else {
-            console.log(`➡️  Change: $0.000000 (0.0000%) →`);
+            console.log(`\n🏦 YOUR STAKED VALUE: $0.00 USD`);
+            console.log(`   (No shares detected)`);
           }
         }
-        
-        previousVaultValue = vaultValueUSD;
-        
+
       } catch (error) {
-        console.log('🏦 YOUR STAKED VALUE: [Updating prices...]');
-        console.log('   (Price pusher may be updating the oracle)');
+        console.log('🏦 YOUR STAKED VALUE: [Vault not accessible]');
+        console.log('   ❌ Vault contract calls are failing');
+        console.log('   💡 This could mean:');
+        console.log('      • No deposits in this vault yet');
+        console.log('      • Vault requires very fresh Pyth prices');
+        console.log('      • Contract has internal state issues');
+        console.log('   🔧 Try depositing first or check vault status');
       }
       
       console.log('\n🎯 LIVE DEMO STATUS:');
