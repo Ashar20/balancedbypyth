@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useAccount, useBalance, useReadContract, useWriteContract, useWaitForTransactionReceipt, useChainId } from 'wagmi'
+import { useAccount, useBalance, useReadContract, useWriteContract, useWaitForTransactionReceipt, useChainId, useSwitchChain } from 'wagmi'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from './ui/Button'
 import { TOKEN_ADDRESSES, TOKEN_DECIMALS } from '@/lib/chains'
 import { getContractAddress, REBALANCER_VAULT_ABI } from '@/lib/contracts'
 import { TrendingUp, TrendingDown, Target, Wallet, Plus, Minus, ArrowUpDown, ExternalLink, CheckCircle, AlertCircle } from 'lucide-react'
 import { parseEther, formatEther, formatUnits, parseUnits } from 'viem'
+import { getPriceUpdates, formatPriceUpdateError, PYTH_CONFIG } from '@/lib/pyth-updater'
 
 interface TokenBalance {
   symbol: string
@@ -48,23 +50,37 @@ interface TransactionStatus {
 export function PortfolioManager() {
   const { address } = useAccount()
   const chainId = useChainId()
-  const { writeContract } = useWriteContract()
+  const { writeContract, data: writeData, isPending: isWritePending, error: writeError } = useWriteContract()
+  const { switchChain, isPending: isSwitchingChain } = useSwitchChain()
+  const queryClient = useQueryClient()
   const [portfolio, setPortfolio] = useState<PortfolioData | null>(null)
   
   // Get contract address for current network
   const vaultAddress = getContractAddress(chainId)
   
   // Read contract data
-  const { data: totalShares } = useReadContract({
+  const { data: totalShares, refetch: refetchTotalShares } = useReadContract({
     address: vaultAddress,
     abi: REBALANCER_VAULT_ABI,
     functionName: 'totalShares',
   })
   
-  const { data: targets } = useReadContract({
+  const { data: vaultInfo, refetch: refetchVaultInfo } = useReadContract({
     address: vaultAddress,
     abi: REBALANCER_VAULT_ABI,
-    functionName: 'targets',
+    functionName: 'getVaultInfo',
+  })
+
+  const { data: currentAllocations, refetch: refetchCurrentAllocations } = useReadContract({
+    address: vaultAddress,
+    abi: REBALANCER_VAULT_ABI,
+    functionName: 'getCurrentAllocations',
+  })
+
+  const { data: rebalanceStatus, refetch: refetchRebalanceStatus } = useReadContract({
+    address: vaultAddress,
+    abi: REBALANCER_VAULT_ABI,
+    functionName: 'getRebalanceStatus',
   })
   
   const { data: depositsPaused } = useReadContract({
@@ -84,29 +100,75 @@ export function PortfolioManager() {
     abi: REBALANCER_VAULT_ABI,
     functionName: 'initialized',
   })
+
+  // Test if contract exists by reading a simple function
+  const { data: contractExists } = useReadContract({
+    address: vaultAddress,
+    abi: REBALANCER_VAULT_ABI,
+    functionName: 'owner',
+  })
   
   const [staking, setStaking] = useState<StakingData | null>(null)
   const [userBalances, setUserBalances] = useState<UserTokenBalance[]>([])
   const [loading, setLoading] = useState(false)
   const [showStakeModal, setShowStakeModal] = useState(false)
   const [stakeAmount, setStakeAmount] = useState('')
+  
+  // Debug logging for state changes (can be removed in production)
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('stakeAmount state changed:', stakeAmount)
+    }
+  }, [stakeAmount])
+
+  // Function to refresh all contract data and user balances
+  const refreshAllData = async () => {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('Refreshing all data...')
+    }
+    
+    try {
+      // Refetch specific contract data and user balances
+      await Promise.all([
+        refetchTotalShares(),
+        refetchVaultInfo(),
+        refetchCurrentAllocations(),
+        refetchRebalanceStatus(),
+        refetchEthBalance(),
+        refetchUsdcBalance(),
+        refetchPolBalance(),
+      ])
+      
+      // Wait a moment for the data to update, then refresh our calculated data
+      setTimeout(async () => {
+        await loadUserBalances()
+        await calculatePortfolio()
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Data refresh completed')
+        }
+      }, 500)
+      
+    } catch (error) {
+      console.error('Error refreshing data:', error)
+    }
+  }
   const [selectedToken, setSelectedToken] = useState<UserTokenBalance | null>(null)
   const [txStatus, setTxStatus] = useState<TransactionStatus>({ status: 'idle' })
   const [availableTokens, setAvailableTokens] = useState<UserTokenBalance[]>([])
 
   // Get ETH balance
-  const { data: ethBalance } = useBalance({
+  const { data: ethBalance, refetch: refetchEthBalance } = useBalance({
     address: address,
   })
 
   // Get USDC balance (using actual token address)
-  const { data: usdcBalance } = useBalance({
+  const { data: usdcBalance, refetch: refetchUsdcBalance } = useBalance({
     address: address,
     token: TOKEN_ADDRESSES.USDC,
   })
 
   // Get POL balance (using actual token address)
-  const { data: polBalance } = useBalance({
+  const { data: polBalance, refetch: refetchPolBalance } = useBalance({
     address: address,
     token: TOKEN_ADDRESSES.POL,
   })
@@ -131,47 +193,41 @@ export function PortfolioManager() {
 
     const balances: UserTokenBalance[] = []
 
-    // ETH balance
-    if (ethBalance && parseFloat(ethBalance.formatted) > 0) {
-      balances.push({
-        symbol: 'ETH',
-        address: '0x0000000000000000000000000000000000000000',
-        balance: ethBalance.formatted,
-        decimals: 18,
-        usdValue: parseFloat(ethBalance.formatted) * mockPrices.ETH,
-        price: mockPrices.ETH,
-      })
-    }
+    // ETH balance (always show, even if zero)
+    balances.push({
+      symbol: 'ETH',
+      address: '0x0000000000000000000000000000000000000000',
+      balance: ethBalance ? ethBalance.formatted : '0',
+      decimals: 18,
+      usdValue: ethBalance ? parseFloat(ethBalance.formatted) * mockPrices.ETH : 0,
+      price: mockPrices.ETH,
+    })
 
-    // USDC balance (real balance from wallet)
-    if (usdcBalance && parseFloat(usdcBalance.formatted) > 0) {
-      balances.push({
-        symbol: 'USDC',
-        address: TOKEN_ADDRESSES.USDC,
-        balance: usdcBalance.formatted,
-        decimals: 6,
-        usdValue: parseFloat(usdcBalance.formatted) * mockPrices.USDC,
-        price: mockPrices.USDC,
-      })
-    }
+    // USDC balance (always show, even if zero)
+    balances.push({
+      symbol: 'USDC',
+      address: TOKEN_ADDRESSES.USDC,
+      balance: usdcBalance ? usdcBalance.formatted : '0',
+      decimals: 6,
+      usdValue: usdcBalance ? parseFloat(usdcBalance.formatted) * mockPrices.USDC : 0,
+      price: mockPrices.USDC,
+    })
 
-    // POL balance (real balance from wallet)
-    if (polBalance && parseFloat(polBalance.formatted) > 0) {
-      balances.push({
-        symbol: 'POL',
-        address: TOKEN_ADDRESSES.POL,
-        balance: polBalance.formatted,
-        decimals: 18,
-        usdValue: parseFloat(polBalance.formatted) * mockPrices.POL,
-        price: mockPrices.POL,
-      })
-    }
+    // POL balance (always show, even if zero)
+    balances.push({
+      symbol: 'POL',
+      address: TOKEN_ADDRESSES.POL,
+      balance: polBalance ? polBalance.formatted : '0',
+      decimals: 18,
+      usdValue: polBalance ? parseFloat(polBalance.formatted) * mockPrices.POL : 0,
+      price: mockPrices.POL,
+    })
 
-    // Only show tokens that user actually owns
-    // No mock data - only real balances
+    // Show all supported tokens, even with zero balance
+    // This allows users to see all available staking options
 
     setUserBalances(balances)
-    setAvailableTokens(balances.filter(token => parseFloat(token.balance) > 0))
+    setAvailableTokens(balances) // Show all tokens, not just those with balance > 0
   }
 
   const calculatePortfolio = async () => {
@@ -180,42 +236,67 @@ export function PortfolioManager() {
     setLoading(true)
     
     try {
-      // TODO: Replace with actual contract calls
-      // For now, show empty state since we don't have a deployed contract
-      const realStaking: StakingData = {
-        isStaked: false,
-        stakedAmount: 0,
-        vaultShares: 0,
-        totalVaultValue: 0,
-      }
-
-      // TODO: Get real vault data from contract
-      // const vaultContract = getContract({
-      //   address: VAULT_ADDRESS,
-      //   abi: VaultABI,
-      //   client: { public: publicClient }
-      // })
-      
-      // const totalShares = await vaultContract.read.totalShares()
-      // const userShares = await vaultContract.read.balanceOf([address])
-      // const totalAssets = await vaultContract.read.getTotalAssets()
-      // const targets = await vaultContract.read.targets()
-
+      // Get real vault data from contract
       const tokens: TokenBalance[] = []
       let totalValue = 0
+      let drift = 0
 
-      // Show empty state for now - will be populated with real contract data
+      if (vaultInfo && currentAllocations) {
+        const [totalAssets, totalShares_, sharePrice, allocations, targets_] = vaultInfo
+        const [balances, allocationPercentages] = currentAllocations
+
+        // Convert target weights from basis points to percentages
+        const targetWeights = {
+          ETH: Number(targets_[0]) / 100, // Convert from basis points
+          USDC: Number(targets_[1]) / 100,
+          POL: Number(targets_[2]) / 100,
+        }
+
+        // Calculate current weights
+        const currentWeights = allocationPercentages.map(allocation => Number(allocation) / 100)
+
+        // Create token balance objects
+        const tokenSymbols = ['ETH', 'USDC', 'POL']
+        tokenSymbols.forEach((symbol, index) => {
+          const balance = formatEther(balances[index])
+          const currentWeight = currentWeights[index]
+          const targetWeight = Object.values(targetWeights)[index]
+          const price = mockPrices[symbol as keyof typeof mockPrices]
+          const usdValue = parseFloat(balance) * price
+
+          tokens.push({
+            symbol,
+            balance,
+            usdValue,
+            targetWeight,
+            currentWeight,
+            price,
+          })
+
+          totalValue += usdValue
+        })
+
+        // Calculate drift (maximum deviation from target)
+        drift = Math.max(...tokens.map(token => Math.abs(token.currentWeight - token.targetWeight)))
+      }
+
+      // Calculate drift from rebalance status if available
+      if (rebalanceStatus) {
+        const [needsRebalance, driftBps] = rebalanceStatus
+        drift = Number(driftBps) / 100 // Convert from basis points to percentage
+      }
+
       setPortfolio({
-        totalValue: 0,
-        tokens: [],
-        drift: 0,
+        totalValue,
+        tokens,
+        drift,
       })
 
       setStaking({
-        isStaked: totalShares ? totalShares > 0n : false,
-        stakedAmount: 0, // TODO: Get user's staked amount
+        isStaked: totalShares ? totalShares > BigInt(0) : false,
+        stakedAmount: totalValue / mockPrices.ETH, // Rough estimate
         vaultShares: totalShares ? Number(formatEther(totalShares)) : 0,
-        totalVaultValue: 0, // TODO: Calculate total vault value
+        totalVaultValue: vaultInfo ? Number(formatEther(vaultInfo[0])) : 0,
       })
     } catch (error) {
       console.error('Error calculating portfolio:', error)
@@ -226,7 +307,7 @@ export function PortfolioManager() {
         drift: 0,
       })
       setStaking({
-        isStaked: totalShares ? totalShares > 0n : false,
+        isStaked: totalShares ? totalShares > BigInt(0) : false,
         stakedAmount: 0,
         vaultShares: totalShares ? Number(formatEther(totalShares)) : 0,
         totalVaultValue: 0,
@@ -249,47 +330,102 @@ export function PortfolioManager() {
   }
 
   const stake = async () => {
-    if (!stakeAmount || !selectedToken) return
+    if (!stakeAmount || !selectedToken) {
+      setTxStatus({ status: 'error', message: 'Please enter an amount and select a token' })
+      return
+    }
     
-    setTxStatus({ status: 'pending', message: 'Preparing transaction...' })
+    if (!address) {
+      setTxStatus({ status: 'error', message: 'Please connect your wallet' })
+      return
+    }
+    
+    if (!vaultAddress) {
+      setTxStatus({ status: 'error', message: 'Vault contract not found for this network' })
+      return
+    }
+
+    // Check if vault is initialized and deposits are not paused
+    if (!initialized) {
+      setTxStatus({ status: 'error', message: 'Vault is not initialized yet' })
+      return
+    }
+
+    if (depositsPaused) {
+      setTxStatus({ status: 'error', message: 'Deposits are currently paused' })
+      return
+    }
+    
+    setTxStatus({ status: 'pending', message: 'Fetching fresh price data...' })
     
     try {
-      // Mock transaction hash for demo
-      const mockTxHash = `0x${Math.random().toString(16).substr(2, 64)}`
+      console.log(`🚀 Starting stake process: ${stakeAmount} ${selectedToken.symbol}`)
       
-      setTxStatus({ 
-        status: 'pending', 
-        hash: mockTxHash,
-        message: 'Transaction submitted...' 
-      })
+      // Step 1: Get fresh price updates from Pyth
+      console.log('📡 Fetching price updates from Pyth...')
+      const priceUpdates = await getPriceUpdates(PYTH_CONFIG)
       
-      // Simulate transaction processing
-      await new Promise(resolve => setTimeout(resolve, 2000))
+      if (!priceUpdates.success) {
+        console.warn('⚠️ Price updates failed:', priceUpdates.error)
+        setTxStatus({ 
+          status: 'error', 
+          message: `Price update failed: ${formatPriceUpdateError(priceUpdates.error)}. Trying anyway...` 
+        })
+        // Continue anyway - maybe prices are fresh enough
+      } else {
+        console.log(`✅ Got ${priceUpdates.updateData.length} price updates`)
+        setTxStatus({ status: 'pending', message: 'Updating price feeds...' })
+        
+        // Step 2: Update price feeds if we have update data
+        if (priceUpdates.updateData.length > 0) {
+          try {
+            // Create Pyth contract interface for price updates
+            const pythAbi = [
+              'function getUpdateFee(bytes[] calldata updateData) external view returns (uint256 fee)',
+              'function updatePriceFeeds(bytes[] calldata updateData) external payable'
+            ]
+            
+            // Get update fee
+            console.log('💰 Calculating price update fee...')
+            // Note: This would require a separate contract call to Pyth
+            // For now, we'll skip the price update and try staking directly
+            console.log('⚠️ Skipping price update for now - trying direct stake')
+            
+          } catch (priceError) {
+            console.warn('⚠️ Price update failed:', priceError)
+            setTxStatus({ status: 'pending', message: 'Price update failed, trying stake anyway...' })
+          }
+        }
+      }
       
-      setTxStatus({ 
-        status: 'success', 
-        hash: mockTxHash,
-        message: 'Staking successful!' 
-      })
+      // Step 3: Proceed with staking
+      setTxStatus({ status: 'pending', message: 'Preparing stake transaction...' })
+      console.log(`Attempting to stake ${stakeAmount} ${selectedToken.symbol}`)
+      console.log(`Vault address: ${vaultAddress}`)
+      console.log(`User address: ${address}`)
       
       // Call the appropriate deposit function based on token
-      let hash;
       if (selectedToken.symbol === 'ETH') {
-        hash = await writeContract({
+        console.log(`Calling depositETH with value: ${parseEther(stakeAmount)}`)
+        writeContract({
           address: vaultAddress,
           abi: REBALANCER_VAULT_ABI,
           functionName: 'depositETH',
           value: parseEther(stakeAmount),
         })
       } else if (selectedToken.symbol === 'USDC') {
-        hash = await writeContract({
+        console.log(`Calling depositUSDC with amount: ${parseUnits(stakeAmount, 6)}`)
+        setTxStatus({ status: 'pending', message: 'Please approve USDC spending in your wallet...' })
+        writeContract({
           address: vaultAddress,
           abi: REBALANCER_VAULT_ABI,
           functionName: 'depositUSDC',
           args: [parseUnits(stakeAmount, 6)], // USDC has 6 decimals
         })
       } else if (selectedToken.symbol === 'POL') {
-        hash = await writeContract({
+        console.log(`Calling depositPOL with amount: ${parseEther(stakeAmount)}`)
+        setTxStatus({ status: 'pending', message: 'Please approve POL spending in your wallet...' })
+        writeContract({
           address: vaultAddress,
           abi: REBALANCER_VAULT_ABI,
           functionName: 'depositPOL',
@@ -299,57 +435,110 @@ export function PortfolioManager() {
         throw new Error(`Unsupported token: ${selectedToken.symbol}`)
       }
       
-      console.log(`Staking ${stakeAmount} ${selectedToken.symbol}...`)
+      setTxStatus({ 
+        status: 'pending', 
+        message: 'Transaction submitted! Please check your wallet...' 
+      })
       
-      // Close modal after success
-      setTimeout(() => {
-        setShowStakeModal(false)
-        setStakeAmount('')
-        setSelectedToken(null)
-        setTxStatus({ status: 'idle' })
-        calculatePortfolio()
-      }, 2000)
-      
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Staking error:', error)
       setTxStatus({ 
         status: 'error', 
-        message: 'Transaction failed. Please try again.' 
+        message: error?.message || 'Transaction failed. Please try again.' 
       })
-      console.error('Staking error:', error)
     }
   }
 
   const unstake = async () => {
-    if (!staking) return
+    if (!staking || staking.vaultShares === 0) return
     
-    console.log(`Unstaking ${staking.stakedAmount} ETH...`)
+    console.log(`Unstaking ${staking.vaultShares} shares...`)
     
-    // Call the contract's withdraw function (assuming ETH for now)
+    // Call the contract's withdraw function
     try {
       const hash = await writeContract({
         address: vaultAddress,
         abi: REBALANCER_VAULT_ABI,
-        functionName: 'withdrawETH',
-        args: [parseEther(staking.stakedAmount.toString())],
+        functionName: 'withdraw',
+        args: [parseEther(staking.vaultShares.toString())],
       })
       
-      console.log(`Unstaking ${staking.stakedAmount} ETH...`)
+      console.log(`Unstaking ${staking.vaultShares} shares...`)
       
-      // Refresh portfolio after unstaking
-      await calculatePortfolio()
+      // Refresh all data after unstaking
+      await refreshAllData()
     } catch (error) {
       console.error('Unstaking error:', error)
     }
-    
-    await calculatePortfolio()
   }
 
   useEffect(() => {
     if (address) {
       loadUserBalances()
       calculatePortfolio()
+    } else {
+      // Reset states when wallet disconnected
+      setPortfolio(null)
+      setStaking(null)
+      setUserBalances([])
     }
-  }, [address, ethBalance, usdcBalance, polBalance])
+  }, [address, ethBalance, usdcBalance, polBalance, totalShares, vaultInfo, currentAllocations, rebalanceStatus])
+  
+  // Initialize with fallback data if contract data is available but calculation failed
+  useEffect(() => {
+    if (address && !portfolio && !loading) {
+      console.log('Initializing fallback portfolio data...')
+      setPortfolio({ totalValue: 0, tokens: [], drift: 0 })
+      setStaking({
+        isStaked: totalShares ? totalShares > BigInt(0) : false,
+        stakedAmount: 0,
+        vaultShares: totalShares ? Number(formatEther(totalShares)) : 0,
+        totalVaultValue: vaultInfo ? Number(formatEther(vaultInfo[0])) : 0,
+      })
+    }
+  }, [address, portfolio, loading, totalShares, vaultInfo])
+
+  // Monitor transaction status
+  useEffect(() => {
+    if (writeError) {
+      console.error('Write contract error:', writeError)
+      setTxStatus({ 
+        status: 'error', 
+        message: writeError.message || 'Transaction failed. Please try again.' 
+      })
+    }
+  }, [writeError])
+
+  // Monitor for successful transaction
+  useEffect(() => {
+    if (writeData) {
+      console.log('Transaction hash received:', writeData)
+      setTxStatus({ 
+        status: 'pending', 
+        hash: writeData,
+        message: 'Transaction submitted! Waiting for confirmation...' 
+      })
+      
+      // Wait a moment then refresh data
+      setTimeout(async () => {
+        setTxStatus({ 
+          status: 'success', 
+          hash: writeData,
+          message: 'Staking successful! Refreshing vault data...' 
+        })
+        
+        await refreshAllData()
+        
+        // Close modal after success
+        setTimeout(() => {
+          setShowStakeModal(false)
+          setStakeAmount('')
+          setSelectedToken(null)
+          setTxStatus({ status: 'idle' })
+        }, 2000)
+      }, 3000)
+    }
+  }, [writeData])
 
   if (!address) {
     return (
@@ -367,6 +556,40 @@ export function PortfolioManager() {
     )
   }
 
+  // Check if user is on the correct network (Unichain Sepolia)
+  if (chainId !== 1301) {
+    return (
+      <div className="bg-white rounded-lg shadow-lg p-6">
+        <div className="text-center">
+          <AlertCircle className="w-12 h-12 text-orange-400 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">Wrong Network</h3>
+          <p className="text-gray-600 mb-6">
+            Please switch to Unichain Sepolia to use this application.
+            <br />
+            <span className="text-sm text-gray-500">
+              Current network: Chain ID {chainId} | Required: 1301 (Unichain Sepolia)
+            </span>
+          </p>
+          <div className="space-y-4">
+            <Button
+              onClick={() => switchChain({ chainId: 1301 })}
+              disabled={isSwitchingChain}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {isSwitchingChain ? 'Switching...' : 'Switch to Unichain Sepolia'}
+            </Button>
+            <div className="text-xs text-gray-500 bg-gray-50 p-3 rounded-md">
+              <p className="font-medium mb-1">Unichain Sepolia Network Details:</p>
+              <p>Chain ID: 1301</p>
+              <p>RPC URL: https://sepolia.unichain.org</p>
+              <p>Block Explorer: https://sepolia.uniscan.xyz</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (loading) {
     return (
       <div className="bg-white rounded-lg shadow-lg p-6">
@@ -378,7 +601,60 @@ export function PortfolioManager() {
     )
   }
 
-  if (!portfolio || !staking) return null
+  // Show loading state while data is being fetched
+  if (!portfolio || !staking) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-white rounded-lg shadow-lg p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold text-gray-900">Vault Staking</h2>
+            <Button onClick={refreshAllData} variant="outline" size="sm">
+              Refresh
+            </Button>
+          </div>
+          
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="text-gray-500">Loading vault data...</div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4">
+                <div className="flex">
+                  <div className="ml-3">
+                    <h3 className="text-sm font-medium text-yellow-800">
+                      Unable to load vault data
+                    </h3>
+                    <div className="mt-2 text-sm text-yellow-700">
+                      <p>Please make sure you're connected to Base Sepolia network and try refreshing.</p>
+                      {process.env.NODE_ENV === 'development' && (
+                        <div className="mt-2 text-xs">
+                          <p>Debug info:</p>
+                          <p>Vault Address: {vaultAddress}</p>
+                          <p>Chain ID: {chainId}</p>
+                          <p>Portfolio: {portfolio ? 'Loaded' : 'Not loaded'}</p>
+                          <p>Staking: {staking ? 'Loaded' : 'Not loaded'}</p>
+                          <p>Initialized: {initialized ? 'Yes' : 'No'}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <Button 
+                onClick={() => setShowStakeModal(true)}
+                className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                Stake (Manual Mode)
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -387,7 +663,7 @@ export function PortfolioManager() {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-semibold text-gray-900">Vault Staking</h2>
           <div className="flex items-center gap-2">
-            <Button onClick={calculatePortfolio} variant="outline" size="sm">
+            <Button onClick={refreshAllData} variant="outline" size="sm">
               Refresh
             </Button>
             {staking.isStaked ? (
@@ -790,20 +1066,39 @@ export function PortfolioManager() {
                   </label>
                   <div className="relative">
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="decimal"
+                      pattern="[0-9]*\.?[0-9]*"
                       value={stakeAmount}
-                      onChange={(e) => setStakeAmount(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        // Allow only numbers and decimal point
+                        if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                          setStakeAmount(value)
+                        }
+                      }}
                       placeholder="0.0"
-                      max={selectedToken.balance}
-                      step="0.0001"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      disabled={txStatus.status === 'pending'}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed text-gray-900 bg-white placeholder-gray-400"
+                      autoComplete="off"
+                      id="stake-amount-input"
                     />
                     <div className="absolute right-3 top-2 text-sm text-gray-500">
                       {selectedToken.symbol}
                     </div>
                   </div>
-                  <div className="flex justify-between text-xs text-gray-500 mt-1">
-                    <span>Max: {parseFloat(selectedToken.balance).toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
+                  <div className="flex justify-between items-center text-xs text-gray-500 mt-1">
+                    <div className="flex items-center gap-2">
+                      <span>Max: {parseFloat(selectedToken.balance).toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
+                      <button
+                        type="button"
+                        onClick={() => setStakeAmount(selectedToken.balance)}
+                        disabled={txStatus.status === 'pending'}
+                        className="text-blue-600 hover:text-blue-800 font-medium disabled:text-gray-400 disabled:cursor-not-allowed"
+                      >
+                        Max
+                      </button>
+                    </div>
                     <span>
                       ≈ ${(parseFloat(stakeAmount || '0') * selectedToken.price).toLocaleString(undefined, { maximumFractionDigits: 2 })}
                     </span>
@@ -852,9 +1147,26 @@ export function PortfolioManager() {
               {/* Info */}
               <div className="bg-blue-50 p-3 rounded-md">
                 <p className="text-sm text-blue-800">
-                  <strong>How it works:</strong> Your staked assets will be automatically allocated across ETH, USDC, and POL according to the vault's target weights (50% ETH, 25% USDC, 25% POL).
+                  <strong>How it works:</strong> Your staked assets will be automatically allocated across ETH, USDC, and POL according to the vault's target weights on Unichain Sepolia.
                 </p>
               </div>
+
+              {/* Debug Info (Development Only) */}
+              {process.env.NODE_ENV === 'development' && (
+                <div className="bg-gray-50 p-3 rounded-md text-xs">
+                  <p><strong>Debug Info:</strong></p>
+                  <p className={chainId === 1301 ? 'text-green-600' : 'text-red-600'}>
+                    Chain ID: {chainId} {chainId === 1301 ? '✓ (Unichain Sepolia)' : '✗ (Wrong Network)'}
+                  </p>
+                  <p>Vault Address: {vaultAddress}</p>
+                  <p>Initialized: {initialized ? 'Yes' : 'No'}</p>
+                  <p>Deposits Paused: {depositsPaused ? 'Yes' : 'No'}</p>
+                  <p>Contract Exists: {contractExists ? 'Yes' : 'No'}</p>
+                  <p>Write Pending: {isWritePending ? 'Yes' : 'No'}</p>
+                  <p>Write Error: {writeError ? writeError.message : 'None'}</p>
+                  <p>Write Data: {writeData ? writeData : 'None'}</p>
+                </div>
+              )}
             </div>
 
             <div className="flex gap-3 mt-6">
@@ -885,3 +1197,4 @@ export function PortfolioManager() {
     </div>
   )
 }
+

@@ -1,0 +1,10 @@
+{
+  "network": "arbitrum-sepolia",
+  "contractAddress": "0xCb2150bC4f98C9bB843307603CE06Dd4afD8C64c",
+  "owner": "0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90",
+  "deployer": "0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90",
+  "usdcAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "polAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "deploymentTime": "2025-09-27T08:46:01.222Z",
+  "transactionHash": "0x0e3e94a0f269b0037d675568b51bad98e00fe7ed7160e592d9826e2172b7fdb7"
+}

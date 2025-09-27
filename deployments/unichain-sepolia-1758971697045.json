@@ -1,0 +1,16 @@
+{
+  "contract": "RebalancerVault",
+  "address": "0xCb2150bC4f98C9bB843307603CE06Dd4afD8C64c",
+  "network": "unichain-sepolia",
+  "chainId": 1301,
+  "deployer": "0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90",
+  "timestamp": "2025-09-27T11:14:57.045Z",
+  "parameters": {
+    "USDC": "0x0000000000000000000000000000000000000001",
+    "POL": "0x0000000000000000000000000000000000000002",
+    "OWNER": "0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90"
+  },
+  "etherscan": {
+    "url": "https://sepolia.uniscan.xyz/address/0xCb2150bC4f98C9bB843307603CE06Dd4afD8C64c"
+  }
+}

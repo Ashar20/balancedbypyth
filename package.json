@@ -19,6 +19,7 @@
     "turbo": "^1.10.0"
   },
   "dependencies": {
+    "@openzeppelin/contracts": "^5.4.0",
     "dotenv": "^16.3.1"
   },
   "keywords": [

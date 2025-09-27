@@ -1,6 +1,32 @@
 import { defineChain } from 'viem'
 
-// Define Ethereum Sepolia chain
+// Define Base Sepolia chain (primary network - working oracle!)
+export const baseSepolia = defineChain({
+  id: 84532,
+  name: 'Base Sepolia',
+  nativeCurrency: {
+    decimals: 18,
+    name: 'Ethereum',
+    symbol: 'ETH',
+  },
+  rpcUrls: {
+    default: {
+      http: ['https://sepolia.base.org'],
+    },
+    public: {
+      http: ['https://sepolia.base.org'],
+    },
+  },
+  blockExplorers: {
+    default: {
+      name: 'BaseScan',
+      url: 'https://sepolia.basescan.org',
+    },
+  },
+  testnet: true,
+})
+
+// Define Ethereum Sepolia chain (backup)
 export const sepolia = defineChain({
   id: 11155111,
   name: 'Ethereum Sepolia',
@@ -26,11 +52,37 @@ export const sepolia = defineChain({
   testnet: true,
 })
 
-// Token addresses on Ethereum Sepolia
+// Keep Unichain Sepolia as backup
+export const unichainSepolia = defineChain({
+  id: 1301,
+  name: 'Unichain Sepolia',
+  nativeCurrency: {
+    decimals: 18,
+    name: 'Ethereum',
+    symbol: 'ETH',
+  },
+  rpcUrls: {
+    default: {
+      http: ['https://sepolia.unichain.org'],
+    },
+    public: {
+      http: ['https://sepolia.unichain.org'],
+    },
+  },
+  blockExplorers: {
+    default: {
+      name: 'Uniscan',
+      url: 'https://sepolia.uniscan.xyz',
+    },
+  },
+  testnet: true,
+})
+
+// Token addresses on Base Sepolia (working network!)
 export const TOKEN_ADDRESSES = {
   ETH: '0x0000000000000000000000000000000000000000', // Native ETH
-  USDC: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', // USDC on Sepolia
-  POL: '0x0000000000000000000000000000000000000000',  // POL placeholder (not available on Sepolia)
+  USDC: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', // USDC on Base Sepolia
+  POL: '0x0000000000000000000000000000000000000002',  // POL placeholder
 } as const
 
 export const TOKEN_DECIMALS = {
