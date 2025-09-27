@@ -1,0 +1,6 @@
+.exit
+PRIVATE_KEY="086e8a760c31c7728e17ee5459687b7a6822720de7d0216ee1f18f9974a7793d" OWNER_ADDRESS="0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90" npx hardhat run scripts/configure-vault.js --network sepolia
+cd /Users/siiii/balancedbypyth
+exit
+cd /Users/siiii/balancedbypyth && PRIVATE_KEY="086e8a760c31c7728e17ee5459687b7a6822720de7d0216ee1f18f9974a7793d" OWNER_ADDRESS="0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90" npx hardhat run scripts/configure-vault.js --network sepolia
+cd /Users/siiii/balancedbypyth && export PRIVATE_KEY="086e8a760c31c7728e17ee5459687b7a6822720de7d0216ee1f18f9974a7793d" && export OWNER_ADDRESS="0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90" && npx hardhat run scripts/configure-vault.js --network sepolia

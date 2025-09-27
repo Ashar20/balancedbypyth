@@ -1,0 +1,10 @@
+{
+  "network": "sepolia",
+  "contractAddress": "0xaDEf9791FE8E07b87fD8Df8986Bf55D99983FD5c",
+  "owner": "0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90",
+  "deployer": "0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90",
+  "usdcAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "polAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "deploymentTime": "2025-09-27T07:38:28.120Z",
+  "transactionHash": "0x592f57c155b52e1794da24a406f78fa5acd2b27eb979ade66b6634f30a65829e"
+}

@@ -1,11 +1,12 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useAccount, useBalance, useReadContract, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
+import { useAccount, useBalance, useReadContract, useWriteContract, useWaitForTransactionReceipt, useChainId } from 'wagmi'
 import { Button } from './ui/Button'
 import { TOKEN_ADDRESSES, TOKEN_DECIMALS } from '@/lib/chains'
+import { getContractAddress, REBALANCER_VAULT_ABI } from '@/lib/contracts'
 import { TrendingUp, TrendingDown, Target, Wallet, Plus, Minus, ArrowUpDown, ExternalLink, CheckCircle, AlertCircle } from 'lucide-react'
-import { parseEther, formatEther, formatUnits } from 'viem'
+import { parseEther, formatEther, formatUnits, parseUnits } from 'viem'
 
 interface TokenBalance {
   symbol: string
@@ -46,8 +47,44 @@ interface TransactionStatus {
 
 export function PortfolioManager() {
   const { address } = useAccount()
+  const chainId = useChainId()
   const { writeContract } = useWriteContract()
   const [portfolio, setPortfolio] = useState<PortfolioData | null>(null)
+  
+  // Get contract address for current network
+  const vaultAddress = getContractAddress(chainId)
+  
+  // Read contract data
+  const { data: totalShares } = useReadContract({
+    address: vaultAddress,
+    abi: REBALANCER_VAULT_ABI,
+    functionName: 'totalShares',
+  })
+  
+  const { data: targets } = useReadContract({
+    address: vaultAddress,
+    abi: REBALANCER_VAULT_ABI,
+    functionName: 'targets',
+  })
+  
+  const { data: depositsPaused } = useReadContract({
+    address: vaultAddress,
+    abi: REBALANCER_VAULT_ABI,
+    functionName: 'depositsPaused',
+  })
+  
+  const { data: withdrawalsPaused } = useReadContract({
+    address: vaultAddress,
+    abi: REBALANCER_VAULT_ABI,
+    functionName: 'withdrawalsPaused',
+  })
+  
+  const { data: initialized } = useReadContract({
+    address: vaultAddress,
+    abi: REBALANCER_VAULT_ABI,
+    functionName: 'initialized',
+  })
+  
   const [staking, setStaking] = useState<StakingData | null>(null)
   const [userBalances, setUserBalances] = useState<UserTokenBalance[]>([])
   const [loading, setLoading] = useState(false)
@@ -174,7 +211,12 @@ export function PortfolioManager() {
         drift: 0,
       })
 
-      setStaking(realStaking)
+      setStaking({
+        isStaked: totalShares ? totalShares > 0n : false,
+        stakedAmount: 0, // TODO: Get user's staked amount
+        vaultShares: totalShares ? Number(formatEther(totalShares)) : 0,
+        totalVaultValue: 0, // TODO: Calculate total vault value
+      })
     } catch (error) {
       console.error('Error calculating portfolio:', error)
       // Set empty state on error
@@ -184,9 +226,9 @@ export function PortfolioManager() {
         drift: 0,
       })
       setStaking({
-        isStaked: false,
+        isStaked: totalShares ? totalShares > 0n : false,
         stakedAmount: 0,
-        vaultShares: 0,
+        vaultShares: totalShares ? Number(formatEther(totalShares)) : 0,
         totalVaultValue: 0,
       })
     } finally {
@@ -230,11 +272,32 @@ export function PortfolioManager() {
         message: 'Staking successful!' 
       })
       
-      // In a real implementation, this would:
-      // 1. Approve token spending if needed
-      // 2. Call vault.deposit() with actual contract
-      // 3. Wait for transaction confirmation
-      // 4. Update staking state
+      // Call the appropriate deposit function based on token
+      let hash;
+      if (selectedToken.symbol === 'ETH') {
+        hash = await writeContract({
+          address: vaultAddress,
+          abi: REBALANCER_VAULT_ABI,
+          functionName: 'depositETH',
+          value: parseEther(stakeAmount),
+        })
+      } else if (selectedToken.symbol === 'USDC') {
+        hash = await writeContract({
+          address: vaultAddress,
+          abi: REBALANCER_VAULT_ABI,
+          functionName: 'depositUSDC',
+          args: [parseUnits(stakeAmount, 6)], // USDC has 6 decimals
+        })
+      } else if (selectedToken.symbol === 'POL') {
+        hash = await writeContract({
+          address: vaultAddress,
+          abi: REBALANCER_VAULT_ABI,
+          functionName: 'depositPOL',
+          args: [parseEther(stakeAmount)],
+        })
+      } else {
+        throw new Error(`Unsupported token: ${selectedToken.symbol}`)
+      }
       
       console.log(`Staking ${stakeAmount} ${selectedToken.symbol}...`)
       
@@ -261,11 +324,22 @@ export function PortfolioManager() {
     
     console.log(`Unstaking ${staking.stakedAmount} ETH...`)
     
-    // Mock unstaking transaction
-    // In a real implementation, this would:
-    // 1. Call vault.withdraw()
-    // 2. Update staking state
-    // 3. Refresh portfolio
+    // Call the contract's withdraw function (assuming ETH for now)
+    try {
+      const hash = await writeContract({
+        address: vaultAddress,
+        abi: REBALANCER_VAULT_ABI,
+        functionName: 'withdrawETH',
+        args: [parseEther(staking.stakedAmount.toString())],
+      })
+      
+      console.log(`Unstaking ${staking.stakedAmount} ETH...`)
+      
+      // Refresh portfolio after unstaking
+      await calculatePortfolio()
+    } catch (error) {
+      console.error('Unstaking error:', error)
+    }
     
     await calculatePortfolio()
   }

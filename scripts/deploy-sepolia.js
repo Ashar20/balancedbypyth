@@ -19,24 +19,14 @@ async function main() {
   }
 
   // Contract parameters
-  const owner = process.env.OWNER_ADDRESS || deployer.address;
-  const pythAddress = "0x2880aB155794e7179c9eE2e472bE5683f70772F5"; // Pyth on Sepolia
-  const poolManagerAddress = "0x0000000000000000000000000000000000000000"; // Placeholder for Uniswap V4
-  const oracleGuardHookAddress = "0x0000000000000000000000000000000000000000"; // Placeholder
-
-  // Price feed IDs for Sepolia (these are example IDs, you'll need real ones)
-  const ethUsdId = "0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace"; // ETH/USD on Sepolia
-  const usdcUsdId = "0xeaa020c61cc479712813461ce153894a96a6c00b21ed0cfc2798d1f9a9e9c94a"; // USDC/USD on Sepolia
-  const polUsdId = "0x0000000000000000000000000000000000000000000000000000000000000000"; // POL/USD placeholder
+  const owner = process.env.OWNER_ADDRESS || "0xeb636Cf3a27AbF02D75Cd2FA253ac09af0FE1f90";
+  const usdcAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"; // USDC on Sepolia
+  const polAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"; // Using USDC as POL placeholder for testing
 
   console.log("📋 Deployment Parameters:");
   console.log("  Owner:", owner);
-  console.log("  Pyth Address:", pythAddress);
-  console.log("  Pool Manager:", poolManagerAddress);
-  console.log("  Oracle Guard Hook:", oracleGuardHookAddress);
-  console.log("  ETH/USD Price ID:", ethUsdId);
-  console.log("  USDC/USD Price ID:", usdcUsdId);
-  console.log("  POL/USD Price ID:", polUsdId);
+  console.log("  USDC Address:", usdcAddress);
+  console.log("  POL Address:", polAddress);
 
   try {
     // Deploy RebalancerVault
@@ -44,13 +34,9 @@ async function main() {
     const RebalancerVault = await ethers.getContractFactory("RebalancerVault");
     
     const vault = await RebalancerVault.deploy(
-      owner,
-      pythAddress,
-      poolManagerAddress,
-      oracleGuardHookAddress,
-      ethUsdId,
-      usdcUsdId,
-      polUsdId
+      usdcAddress,
+      polAddress,
+      owner
     );
 
     await vault.waitForDeployment();
@@ -61,14 +47,12 @@ async function main() {
     // Verify deployment
     console.log("\n🔍 Verifying deployment...");
     const deployedOwner = await vault.owner();
-    const deployedPyth = await vault.pyth();
-    const deployedPoolManager = await vault.poolManager();
-    const deployedOracleGuardHook = await vault.oracleGuardHook();
+    const deployedUSDC = await vault.USDC();
+    const deployedPOL = await vault.POL();
 
     console.log("  Owner:", deployedOwner);
-    console.log("  Pyth:", deployedPyth);
-    console.log("  Pool Manager:", deployedPoolManager);
-    console.log("  Oracle Guard Hook:", deployedOracleGuardHook);
+    console.log("  USDC:", deployedUSDC);
+    console.log("  POL:", deployedPOL);
 
     // Test basic functionality
     console.log("\n🧪 Testing basic functionality...");
@@ -99,12 +83,8 @@ async function main() {
       contractAddress: vaultAddress,
       owner: owner,
       deployer: deployer.address,
-      pythAddress: pythAddress,
-      poolManagerAddress: poolManagerAddress,
-      oracleGuardHookAddress: oracleGuardHookAddress,
-      ethUsdId: ethUsdId,
-      usdcUsdId: usdcUsdId,
-      polUsdId: polUsdId,
+      usdcAddress: usdcAddress,
+      polAddress: polAddress,
       deploymentTime: new Date().toISOString(),
       transactionHash: vault.deploymentTransaction().hash
     };
