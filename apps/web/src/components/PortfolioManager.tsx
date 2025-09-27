@@ -556,33 +556,33 @@ export function PortfolioManager() {
     )
   }
 
-  // Check if user is on the correct network (Unichain Sepolia)
-  if (chainId !== 1301) {
+  // Check if user is on the correct network (Base Sepolia)
+  if (chainId !== 84532) {
     return (
       <div className="bg-white rounded-lg shadow-lg p-6">
         <div className="text-center">
           <AlertCircle className="w-12 h-12 text-orange-400 mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-gray-900 mb-2">Wrong Network</h3>
           <p className="text-gray-600 mb-6">
-            Please switch to Unichain Sepolia to use this application.
+            Please switch to Base Sepolia to use this application.
             <br />
             <span className="text-sm text-gray-500">
-              Current network: Chain ID {chainId} | Required: 1301 (Unichain Sepolia)
+              Current network: Chain ID {chainId} | Required: 84532 (Base Sepolia)
             </span>
           </p>
           <div className="space-y-4">
             <Button
-              onClick={() => switchChain({ chainId: 1301 })}
+              onClick={() => switchChain({ chainId: 84532 })}
               disabled={isSwitchingChain}
               className="bg-blue-600 hover:bg-blue-700 text-white"
             >
-              {isSwitchingChain ? 'Switching...' : 'Switch to Unichain Sepolia'}
+              {isSwitchingChain ? 'Switching...' : 'Switch to Base Sepolia'}
             </Button>
             <div className="text-xs text-gray-500 bg-gray-50 p-3 rounded-md">
-              <p className="font-medium mb-1">Unichain Sepolia Network Details:</p>
-              <p>Chain ID: 1301</p>
-              <p>RPC URL: https://sepolia.unichain.org</p>
-              <p>Block Explorer: https://sepolia.uniscan.xyz</p>
+              <p className="font-medium mb-1">Base Sepolia Network Details:</p>
+              <p>Chain ID: 84532</p>
+              <p>RPC URL: https://sepolia.base.org</p>
+              <p>Block Explorer: https://sepolia.basescan.org</p>
             </div>
           </div>
         </div>
@@ -1131,7 +1131,7 @@ export function PortfolioManager() {
                     <div className="mt-2 flex items-center gap-2">
                       <span className="text-xs text-gray-600">Transaction:</span>
                       <a
-                        href={`https://sepolia.uniscan.xyz/tx/${txStatus.hash}`}
+                        href={`https://sepolia.basescan.org/tx/${txStatus.hash}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1"
@@ -1147,7 +1147,7 @@ export function PortfolioManager() {
               {/* Info */}
               <div className="bg-blue-50 p-3 rounded-md">
                 <p className="text-sm text-blue-800">
-                  <strong>How it works:</strong> Your staked assets will be automatically allocated across ETH, USDC, and POL according to the vault's target weights on Unichain Sepolia.
+                  <strong>How it works:</strong> Your staked assets will be automatically allocated across ETH, USDC, and POL according to the vault's target weights on Base Sepolia.
                 </p>
               </div>
 
@@ -1155,8 +1155,8 @@ export function PortfolioManager() {
               {process.env.NODE_ENV === 'development' && (
                 <div className="bg-gray-50 p-3 rounded-md text-xs">
                   <p><strong>Debug Info:</strong></p>
-                  <p className={chainId === 1301 ? 'text-green-600' : 'text-red-600'}>
-                    Chain ID: {chainId} {chainId === 1301 ? '✓ (Unichain Sepolia)' : '✗ (Wrong Network)'}
+                  <p className={chainId === 84532 ? 'text-green-600' : 'text-red-600'}>
+                    Chain ID: {chainId} {chainId === 84532 ? '✓ (Base Sepolia)' : '✗ (Wrong Network)'}
                   </p>
                   <p>Vault Address: {vaultAddress}</p>
                   <p>Initialized: {initialized ? 'Yes' : 'No'}</p>

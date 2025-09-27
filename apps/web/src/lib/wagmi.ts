@@ -1,10 +1,10 @@
 import { createConfig, http } from 'wagmi'
 import { injected, metaMask, walletConnect } from 'wagmi/connectors'
-import { unichainSepolia, baseSepolia, sepolia } from './chains'
+import { baseSepolia, unichainSepolia, sepolia } from './chains'
 
-// Unichain Sepolia configuration (primary)
+// Base Sepolia configuration (primary - working oracle!)
 export const config = createConfig({
-  chains: [unichainSepolia, baseSepolia, sepolia],
+  chains: [baseSepolia, unichainSepolia, sepolia],
   connectors: [
     injected(),
     metaMask(),
@@ -13,8 +13,8 @@ export const config = createConfig({
     }),
   ],
   transports: {
-    [unichainSepolia.id]: http('https://sepolia.unichain.org'),
     [baseSepolia.id]: http('https://sepolia.base.org'),
+    [unichainSepolia.id]: http('https://sepolia.unichain.org'),
     [sepolia.id]: http('https://ethereum-sepolia.publicnode.com'),
   },
 })

@@ -527,14 +527,14 @@ export function getContractAddress(networkId: number) {
   switch (networkId) {
     case 1337: // Hardhat
       return CONTRACT_ADDRESSES.hardhat.rebalancerVault
-    case 1301: // Unichain Sepolia (primary)
-      return CONTRACT_ADDRESSES['unichain-sepolia'].rebalancerVault
-    case 84532: // Base Sepolia (backup)
+    case 84532: // Base Sepolia (primary - working oracle!)
       return CONTRACT_ADDRESSES['base-sepolia'].rebalancerVault
+    case 1301: // Unichain Sepolia (backup)
+      return CONTRACT_ADDRESSES['unichain-sepolia'].rebalancerVault
     case 11155111: // Ethereum Sepolia (backup)
       return CONTRACT_ADDRESSES.sepolia.rebalancerVault
     default:
-      // Default to Unichain Sepolia for unknown networks
-      return CONTRACT_ADDRESSES['unichain-sepolia'].rebalancerVault
+      // Default to Base Sepolia for unknown networks (working oracle!)
+      return CONTRACT_ADDRESSES['base-sepolia'].rebalancerVault
   }
 }
