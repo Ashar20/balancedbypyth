@@ -1,0 +1,10 @@
+{
+  "network": "localhost",
+  "contractAddress": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
+  "owner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "usdcAddress": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "polAddress": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "deploymentTime": "2025-09-27T14:24:19.081Z",
+  "transactionHash": "0xd332f45fbe41b21aa1483cbf32d6c5f21f6d59ad8570c529d81e3cc660806408"
+}

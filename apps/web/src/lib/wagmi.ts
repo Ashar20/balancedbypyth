@@ -1,20 +1,22 @@
 import { createConfig, http } from 'wagmi'
 import { injected } from 'wagmi/connectors'
-import { hardhat, baseSepolia, sepolia } from './chains'
+import { baseSepolia } from './chains'
 
-// Configuration with Hardhat local network for development
-// Base Sepolia configuration (Primary - working with Pyth)
-// Minimal config to avoid MetaMask SDK issues
+// FORCE Base Sepolia ONLY - no other chains allowed
+// This prevents localhost/hardhat connection issues
 export const config = createConfig({
-  chains: [hardhat, baseSepolia, sepolia],
+  chains: [baseSepolia], // ONLY Base Sepolia
   connectors: [
-    injected(), // This will work with MetaMask and other injected wallets
+    injected({
+      target: 'metaMask', // Specifically target MetaMask
+    }),
   ],
   transports: {
-    [hardhat.id]: http('http://127.0.0.1:8545'),
     [baseSepolia.id]: http('https://sepolia.base.org'),
-    [sepolia.id]: http('https://ethereum-sepolia.publicnode.com'),
   },
+  // Fix gas and connection issues
+  pollingInterval: 4000,
+  multiInjectedProviderDiscovery: false, // Disable multi-provider discovery
 })
 
 export default config

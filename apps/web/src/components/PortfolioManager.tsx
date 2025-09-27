@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { useAccount, useBalance, useChainId, useWriteContract, useWaitForTransactionReceipt, useReadContract } from 'wagmi'
 import { parseEther, formatEther, formatUnits, parseUnits } from 'viem'
-import { getContractAddress, REBALANCER_VAULT_ABI, PYTH_ABI, PYTH_CONTRACT_ADDRESS, PRICE_FEED_IDS } from '../lib/contracts'
+import { getContractAddress, REBALANCER_VAULT_ABI, PYTH_ABI, PYTH_CONTRACT_ADDRESS, PRICE_FEED_IDS } from '../lib/contracts-fixed'
 import { TOKEN_ADDRESSES, TOKEN_DECIMALS } from '../lib/chains'
 import { Button } from './ui/Button'
 import { TrendingUp, TrendingDown, Target, Wallet, Plus, Minus, ArrowUpDown, ExternalLink, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react'
@@ -34,10 +34,22 @@ interface StakingData {
 export function PortfolioManager() {
   const { address } = useAccount()
   const chainId = useChainId()
-  const contractAddress = getContractAddress(chainId || 84532) // Default to Base Sepolia
+  
+  // FORCE Base Sepolia ALWAYS - no other networks allowed
+  const actualChainId = 84532 // Always Base Sepolia
+  const contractAddress = getContractAddress(actualChainId)
+  
+  // Log for debugging
+  console.log('🔧 FORCED Network Config:', {
+    detectedChainId: chainId,
+    forcedChainId: actualChainId,
+    contractAddress,
+    walletConnected: !!address
+  })
 
   // State management
   const [mounted, setMounted] = useState(false)
+  const [networkReady, setNetworkReady] = useState(false)
   const [userBalances, setUserBalances] = useState<UserTokenBalance[]>([])
   const [txStatus, setTxStatus] = useState<TransactionStatus>({ status: 'idle' })
   const [availableTokens, setAvailableTokens] = useState<UserTokenBalance[]>([])
@@ -53,10 +65,22 @@ export function PortfolioManager() {
     totalVaultValue: 0
   })
 
-  // Fix hydration mismatch
+  // Fix hydration mismatch and network detection
   useEffect(() => {
     setMounted(true)
+    // Wait a moment for MetaMask to fully initialize
+    setTimeout(() => {
+      setNetworkReady(true)
+    }, 1000)
   }, [])
+  
+  // Monitor network changes
+  useEffect(() => {
+    if (chainId === 84532) {
+      setNetworkReady(true)
+    }
+  }, [chainId])
+  
   const [isUpdatingPrices, setIsUpdatingPrices] = useState(false)
 
   // Wagmi hooks for contract interactions
@@ -70,13 +94,8 @@ export function PortfolioManager() {
     query: { enabled: !!address }
   })
 
-  const { data: userShares } = useReadContract({
-    address: contractAddress as `0x${string}`,
-    abi: REBALANCER_VAULT_ABI,
-    functionName: 'balanceOf',
-    args: [address],
-    query: { enabled: !!address }
-  })
+  // Note: Our vault doesn't implement balanceOf - we'll track shares differently
+  const userShares = BigInt(0) // Placeholder for now
 
   const { data: totalAssets } = useReadContract({
     address: contractAddress as `0x${string}`,
@@ -85,24 +104,40 @@ export function PortfolioManager() {
     query: { enabled: !!address }
   })
 
-  const { data: initialized } = useReadContract({
+  const { data: initialized, error: initError, isLoading: initLoading } = useReadContract({
     address: contractAddress as `0x${string}`,
     abi: REBALANCER_VAULT_ABI,
     functionName: 'initialized',
+    chainId: 84532, // Force Base Sepolia
+    query: { 
+      enabled: !!address, // Always enabled when wallet connected
+      retry: 3,
+      retryDelay: 1000
+    }
   })
 
   // Debug logging
-  console.log('Debug Info:', {
-    chainId,
+  console.log('🔍 Multi-Token Vault Debug:', {
+    detectedChainId: chainId,
+    actualChainId: actualChainId,
+    expectedChain: 'Base Sepolia (84532)',
+    networkStatus: chainId === 84532 ? '✅ Correct Network' : `⚠️ Detected ${chainId}, Using ${actualChainId}`,
+    networkReady,
     contractAddress,
     initialized,
-    address
+    initLoading,
+    initError: initError?.message,
+    address,
+    multiTokenSupport: 'ETH + USDC + POL ✅',
+    contractReadEnabled: !!address && chainId === 84532
   })
 
   const { data: depositsPaused } = useReadContract({
     address: contractAddress as `0x${string}`,
     abi: REBALANCER_VAULT_ABI,
     functionName: 'depositsPaused',
+    chainId: 84532, // Force Base Sepolia
+    query: { enabled: !!address } // Always enabled when wallet connected
   })
 
   // Token balances
@@ -163,7 +198,16 @@ export function PortfolioManager() {
 
   // Update Pyth prices before any transaction
   const updatePythPrices = async () => {
-    if (!address || chainId !== 84532) return false // Only on Base Sepolia
+    if (!address) {
+      console.log('❌ No wallet connected for Pyth update')
+      return false
+    }
+    
+    console.log('🔧 Pyth Update - Chain Info:', {
+      detectedChainId: chainId,
+      forcedChainId: actualChainId,
+      address: address
+    })
 
     setIsUpdatingPrices(true)
     try {
@@ -181,9 +225,8 @@ export function PortfolioManager() {
 
       const updateData = response.data.binary.data.map((update: string) => `0x${update}`)
       
-      // Get update fee using a read contract call
-      // For now, use a small fixed fee since getUpdateFee is a view function
-      const updateFee = parseEther('0.001') // Small fee for Base Sepolia
+      // Use a reasonable fixed fee for Base Sepolia (very small fee)
+      const updateFee = parseEther('0.0001') // Small fee for Base Sepolia
 
       // Update prices
       const result = await writeContract({
@@ -192,6 +235,9 @@ export function PortfolioManager() {
         functionName: 'updatePriceFeeds',
         args: [updateData],
         value: updateFee,
+        gas: 150000n,
+        maxFeePerGas: parseUnits('2', 'gwei'), // EIP-1559 fee
+        maxPriorityFeePerGas: parseUnits('1', 'gwei'), // EIP-1559 priority fee
       })
 
       console.log('Pyth update transaction:', result)
@@ -227,6 +273,9 @@ export function PortfolioManager() {
         abi: REBALANCER_VAULT_ABI,
         functionName: 'depositETH',
         value: parseEther(amount),
+        gas: 200000n,
+        maxFeePerGas: parseUnits('2', 'gwei'), // EIP-1559 fee
+        maxPriorityFeePerGas: parseUnits('1', 'gwei'), // EIP-1559 priority fee
       })
 
       setTxStatus({ 
@@ -271,6 +320,9 @@ export function PortfolioManager() {
         abi: REBALANCER_VAULT_ABI,
         functionName: 'depositUSDC',
         args: [parseUnits(amount, 6)],
+        gas: 200000n,
+        maxFeePerGas: parseUnits('2', 'gwei'), // EIP-1559 fee
+        maxPriorityFeePerGas: parseUnits('1', 'gwei'), // EIP-1559 priority fee
       })
 
       setTxStatus({ 
@@ -312,8 +364,11 @@ export function PortfolioManager() {
       writeContract({
         address: contractAddress as `0x${string}`,
         abi: REBALANCER_VAULT_ABI,
-        functionName: 'withdrawETH',
+        functionName: 'withdraw',
         args: [parseEther(shares)],
+        gas: 200000n,
+        maxFeePerGas: parseUnits('2', 'gwei'), // EIP-1559 fee
+        maxPriorityFeePerGas: parseUnits('1', 'gwei'), // EIP-1559 priority fee
       })
 
       setTxStatus({ 
@@ -386,11 +441,13 @@ export function PortfolioManager() {
   }, [address, chainId, ethBalance, usdcBalance])
 
   const getNetworkName = () => {
-    switch (chainId) {
-      case 84532: return 'Base Sepolia'
+    const displayChainId = chainId || actualChainId
+    switch (displayChainId) {
+      case 84532: return chainId === 84532 ? 'Base Sepolia ✅' : 'Base Sepolia (Forced)'
       case 11155111: return 'Ethereum Sepolia'
       case 421614: return 'Arbitrum Sepolia'
-      default: return 'Unknown Network'
+      case 1337: return 'Localhost (Wrong Network)'
+      default: return `Unknown Network (${displayChainId})`
     }
   }
 
@@ -430,12 +487,33 @@ export function PortfolioManager() {
 
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
+      {/* Network Warning */}
+      {chainId && chainId !== 84532 && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+          <div className="flex items-center space-x-2">
+            <AlertCircle className="w-5 h-5 text-yellow-600" />
+            <span className="text-yellow-800 font-semibold">
+              Wrong Network Detected (Chain ID: {chainId})
+            </span>
+          </div>
+          <p className="text-yellow-700 mt-1">
+            Please switch to Base Sepolia (Chain ID: 84532) in MetaMask for full functionality.
+          </p>
+        </div>
+      )}
+
       {/* Network Status */}
       <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg p-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-semibold">Network: {getNetworkName()}</h3>
             <p className="text-blue-100">Contract: {contractAddress}</p>
+            <div className="flex items-center space-x-2 mt-1">
+              <span className="text-xs bg-green-500 px-2 py-1 rounded-full">🔵 ETH</span>
+              <span className="text-xs bg-green-500 px-2 py-1 rounded-full">🟡 USDC</span>
+              <span className="text-xs bg-blue-500 px-2 py-1 rounded-full">🟣 POL</span>
+              <span className="text-xs text-blue-200">Multi-Token Vault</span>
+            </div>
           </div>
           <div className="text-right">
             <p className="text-sm text-blue-100">Vault Status</p>
@@ -449,6 +527,7 @@ export function PortfolioManager() {
                 {initialized ? 'Initialized' : 'Not Initialized'}
               </span>
             </div>
+            <p className="text-xs text-blue-200 mt-1">Target: 50% ETH, 25% USDC, 25% POL</p>
           </div>
         </div>
       </div>
@@ -456,8 +535,8 @@ export function PortfolioManager() {
       {/* Vault Overview */}
       <div className="grid md:grid-cols-2 gap-6">
         {/* Staking Status */}
-        <div className="bg-white rounded-lg shadow-lg p-6">
-          <div className="flex items-center justify-between mb-4">
+      <div className="bg-white rounded-lg shadow-lg p-6">
+        <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-900">Vault Staking</h3>
             <Target className="w-6 h-6 text-blue-600" />
           </div>
@@ -485,7 +564,7 @@ export function PortfolioManager() {
                 <Plus className="w-4 h-4 mr-2" />
                 Stake
               </Button>
-              <Button 
+            <Button 
                 onClick={() => setShowUnstakeModal(true)}
                 disabled={!staking.isStaked}
                 variant="outline"
@@ -493,7 +572,7 @@ export function PortfolioManager() {
               >
                 <Minus className="w-4 h-4 mr-2" />
                 Unstake
-              </Button>
+            </Button>
             </div>
           </div>
         </div>
@@ -504,19 +583,19 @@ export function PortfolioManager() {
             <h3 className="text-lg font-semibold text-gray-900">Available Tokens</h3>
             <Wallet className="w-6 h-6 text-green-600" />
           </div>
-          
+
           <div className="space-y-3">
             {availableTokens.map((token) => (
               <div key={token.symbol} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
                 <div>
                   <span className="font-semibold text-gray-900">{token.symbol}</span>
                   <p className="text-sm text-gray-600">{parseFloat(token.balance).toFixed(6)}</p>
-                </div>
+            </div>
                 <div className="text-right">
                   <p className="font-semibold">${token.usdValue.toFixed(2)}</p>
                   <p className="text-sm text-gray-600">${token.price.toFixed(2)}</p>
-                </div>
-              </div>
+          </div>
+            </div>
             ))}
           </div>
         </div>
@@ -541,8 +620,8 @@ export function PortfolioManager() {
               'text-red-800'
             }`}>
               {txStatus.message}
-            </span>
-          </div>
+                            </span>
+                          </div>
           {txStatus.hash && (
             <a 
               href={getExplorerUrl(txStatus.hash)}
@@ -585,15 +664,15 @@ export function PortfolioManager() {
               </div>
 
               {selectedToken && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Amount
-                  </label>
-                  <input
-                    type="number"
-                    value={stakeAmount}
-                    onChange={(e) => setStakeAmount(e.target.value)}
-                    placeholder="0.0"
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Amount
+                </label>
+                <input
+                  type="number"
+                  value={stakeAmount}
+                  onChange={(e) => setStakeAmount(e.target.value)}
+                  placeholder="0.0"
                     className="w-full p-2 border border-gray-300 rounded-lg"
                     step="0.000001"
                     max={selectedToken.balance}

@@ -7,7 +7,7 @@ export const CONTRACT_ADDRESSES = {
   },
   // Base Sepolia (Primary - WORKING with Pyth!)
   'base-sepolia': {
-    rebalancerVault: "0x2b40C2A532beADEd9e8FFB74Be25b90370DB10ba",
+    rebalancerVault: "0xAEbca1e9aCFdb5E30171c910C9114a92405a0760",
   },
   // Ethereum Sepolia (Backup)
   sepolia: {
@@ -74,8 +74,6 @@ export const PRICE_FEED_IDS = {
 // Helper function to get contract address for current network
 export function getContractAddress(networkId: number) {
   switch (networkId) {
-    case 1337: // Hardhat
-      return CONTRACT_ADDRESSES.hardhat.rebalancerVault
     case 84532: // Base Sepolia (Primary)
       return CONTRACT_ADDRESSES['base-sepolia'].rebalancerVault
     case 11155111: // Ethereum Sepolia
@@ -83,6 +81,8 @@ export function getContractAddress(networkId: number) {
     case 421614: // Arbitrum Sepolia
       return CONTRACT_ADDRESSES['arbitrum-sepolia'].rebalancerVault
     default:
-      return CONTRACT_ADDRESSES['base-sepolia'].rebalancerVault // Default to Base Sepolia
+      // Always default to Base Sepolia - no hardhat support
+      console.log('🔄 Using default Base Sepolia contract for network:', networkId);
+      return CONTRACT_ADDRESSES['base-sepolia'].rebalancerVault
   }
 }

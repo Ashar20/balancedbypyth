@@ -112,10 +112,17 @@ library LibMath {
             absPrice = uint256(uint64(price));
         }
         
-        // Adjust for price decimals (Pyth prices are typically in 8 decimals)
-        // and token decimals to get USD value in 18 decimals
-        uint256 priceFactor = 10**(18 - 8 + decimals);
-        return (amount * absPrice * priceFactor) / 1e8;
+        // Pyth prices are in 8 decimals, we want USD value in 18 decimals
+        // Formula: (amount * price) / (10^decimals) * (10^18) / (10^8)
+        // Simplified: (amount * price * 10^(18-8)) / (10^decimals)
+        // = (amount * price * 10^10) / (10^decimals)
+        
+        if (decimals <= 18) {
+            return (amount * absPrice * 1e10) / (10**decimals);
+        } else {
+            // Handle case where token has more than 18 decimals (rare)
+            return (amount * absPrice) / (10**(decimals - 8));
+        }
     }
     
     /**
